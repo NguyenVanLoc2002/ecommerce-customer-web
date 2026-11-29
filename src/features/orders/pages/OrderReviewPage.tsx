@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BadgeCheck, MessageSquare } from 'lucide-react';
+import { ArrowRight, BadgeCheck, MessageSquare } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
-import { useOrderDetail } from '@/features/orders/hooks/useOrders';
 import { orderReviewSchema, type OrderReviewSchemaInput } from '@/features/orders/services/orderReviewSchema';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { ErrorCard } from '@/shared/components/feedback/ErrorCard';
@@ -18,7 +17,8 @@ import { Button } from '@/shared/components/ui/Button';
 import { buttonStyles } from '@/shared/components/ui/buttonStyles';
 import { formatVnd } from '@/shared/utils/formatVnd';
 import { Textarea } from '@/shared/components/ui/Textarea';
-import { useCreateReview, useMyReviews } from '@/shared/hooks/useReviews';
+import { useCustomerOrder } from '@/shared/hooks/useCustomerOrder';
+import { useCreateReview, useReviewedItemIds } from '@/shared/hooks/useReviews';
 import type { ServiceError } from '@/shared/lib/serviceError';
 import { useUiStore } from '@/shared/stores/uiStore';
 import { ORDER_STATUSES } from '@/shared/types/enums';
@@ -26,8 +26,7 @@ import { ORDER_STATUSES } from '@/shared/types/enums';
 export const OrderReviewPage = () => {
   const { orderId = '' } = useParams();
   const addToast = useUiStore((state) => state.addToast);
-  const orderQuery = useOrderDetail(orderId);
-  const myReviewsQuery = useMyReviews();
+  const orderQuery = useCustomerOrder(orderId);
   const createReview = useCreateReview();
   const [selectedOrderItemId, setSelectedOrderItemId] = useState<string>('');
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -40,6 +39,7 @@ export const OrderReviewPage = () => {
     setValue,
     watch,
     register,
+    reset,
   } = useForm<OrderReviewSchemaInput>({
     resolver: zodResolver(orderReviewSchema),
     defaultValues: {
@@ -49,23 +49,27 @@ export const OrderReviewPage = () => {
   });
 
   const order = orderQuery.data;
+  const orderEligible = order?.status === ORDER_STATUSES.COMPLETED;
+  const reviewedItemsQuery = useReviewedItemIds(orderId, orderEligible);
+  const reviewedItemIds = useMemo(() => new Set(reviewedItemsQuery.data), [reviewedItemsQuery.data]);
   const selectedRating = watch('rating');
   const selectedComment = watch('comment');
   const eligibleItems = useMemo(
-    () => {
-      const existingReviews = myReviewsQuery.data?.items ?? [];
-      const reviewedItemIds = new Set(existingReviews.map((review) => review.orderItemId));
-      return order?.items.filter((item) => !reviewedItemIds.has(item.id)) ?? [];
-    },
-    [myReviewsQuery.data, order?.items],
+    () => order?.items.filter((item) => !reviewedItemIds.has(item.id)) ?? [],
+    [reviewedItemIds, order?.items],
   );
   const selectedItem = eligibleItems.find((item) => item.id === selectedOrderItemId) ?? eligibleItems[0];
-  const orderEligible =
-    order?.status === ORDER_STATUSES.COMPLETED;
 
   useEffect(() => {
     register('rating', { valueAsNumber: true });
   }, [register]);
+
+  useEffect(() => {
+    setSelectedOrderItemId('');
+    setSubmitError(null);
+    setSubmittedReviewId(null);
+    reset();
+  }, [orderId, reset]);
 
   useEffect(() => {
     if (!selectedOrderItemId && eligibleItems[0]) {
@@ -74,7 +78,7 @@ export const OrderReviewPage = () => {
   }, [eligibleItems, selectedOrderItemId]);
 
   const onSubmit = handleSubmit(async (values) => {
-    if (!selectedItem) {
+    if (!orderEligible || !reviewedItemsQuery.isSuccess || !selectedItem || createReview.isPending) {
       setSubmitError('Select an order item before you submit the review.');
       return;
     }
@@ -109,7 +113,7 @@ export const OrderReviewPage = () => {
   return (
     <>
       <PageSEO description="Submit a review for a completed order item." noIndex path={routePaths.orderReview(orderId || 'order')} title="Write Review" />
-      <Container className="space-y-8 pb-16 pt-28 md:space-y-10 md:pb-20 md:pt-32">
+      <Container className="space-y-7 pb-16 pt-24 md:space-y-8 md:pb-20 md:pt-[104px]">
         <BreadcrumbNav items={[
           { label: 'Trang chủ', href: routes.home },
           { label: 'Đơn hàng', href: routes.orders },
@@ -117,7 +121,7 @@ export const OrderReviewPage = () => {
           { label: 'Đánh giá' },
         ]} />
         {order ? (
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-surface-soft p-5 md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-card bg-surface-muted px-5 py-4 md:px-6">
             <div className="flex items-center gap-3">
               <BadgeCheck aria-hidden="true" className="size-5 shrink-0 text-brand-primary" />
               <div>
@@ -128,12 +132,15 @@ export const OrderReviewPage = () => {
             <span className="rounded bg-surface-muted px-3 py-2 text-sm font-medium">Mã đơn #{order.code}</span>
           </div>
         ) : null}
-        <header>
-          <p className="text-xs font-semibold uppercase tracking-widest text-text-secondary">Trải nghiệm chất liệu và phom dáng</p>
-          <h1 className="mt-2 text-2xl font-normal tracking-tight md:text-3xl">Đánh giá sản phẩm đã mua</h1>
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-text-secondary">Trải nghiệm chất liệu và phom dáng</p>
+            <h1 className="mt-2 text-2xl font-normal tracking-tight md:text-3xl">Đánh giá sản phẩm đã mua</h1>
+          </div>
+          <p className="max-w-xs text-xs leading-5 text-text-secondary lg:text-right">Chia sẻ trải nghiệm về chất liệu, độ vừa vặn và cách sử dụng sản phẩm.</p>
         </header>
 
-        {orderQuery.isLoading || myReviewsQuery.isLoading ? <LoadingOverlay className="min-h-[320px] border-border bg-surface" inline label="Loading review form..." /> : null}
+        {orderQuery.isLoading || reviewedItemsQuery.isLoading ? <LoadingOverlay className="min-h-[320px] border-border bg-surface" inline label="Loading review form..." /> : null}
         {orderQuery.isError ? (
           <ErrorCard
             action={<Button onClick={() => void orderQuery.refetch()}>Retry</Button>}
@@ -142,9 +149,9 @@ export const OrderReviewPage = () => {
             title="Review form unavailable"
           />
         ) : null}
-        {myReviewsQuery.isError ? (
+        {reviewedItemsQuery.isError ? (
           <ErrorCard
-            action={<Button onClick={() => void myReviewsQuery.refetch()}>Retry</Button>}
+            action={<Button onClick={() => void reviewedItemsQuery.refetch()}>Retry</Button>}
             className="border-border bg-surface"
             description="Your current review history could not be verified."
             title="Review eligibility unavailable"
@@ -172,7 +179,7 @@ export const OrderReviewPage = () => {
           />
         ) : null}
 
-        {order && orderEligible && eligibleItems.length === 0 && !submittedReviewId ? (
+        {order && orderEligible && reviewedItemsQuery.isSuccess && eligibleItems.length === 0 && !submittedReviewId ? (
           <EmptyState
             action={
               <Link className="inline-flex border-b border-text-primary pb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-text-primary" to={routes.profileReviews}>
@@ -203,22 +210,22 @@ export const OrderReviewPage = () => {
           />
         ) : null}
 
-        {order && orderEligible && myReviewsQuery.isSuccess && eligibleItems.length > 0 && !submittedReviewId ? (
-          <div className="grid items-start gap-8 lg:grid-cols-12">
+        {order && orderEligible && reviewedItemsQuery.isSuccess && eligibleItems.length > 0 && !submittedReviewId ? (
+          <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-10">
             <aside className="min-w-0 space-y-5 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold uppercase tracking-wide">Sản phẩm trong đơn</h2>
                 <p className="text-sm text-text-secondary">{order.items.length} sản phẩm</p>
               </div>
               {order.items.map((item) => {
-                const reviewed = !eligibleItems.some((entry) => entry.id === item.id);
+                const reviewed = reviewedItemIds.has(item.id);
                 const isSelected = item.id === selectedItem?.id;
                 return (
                   <button
                     aria-pressed={isSelected}
                     className={isSelected
-                      ? 'flex w-full items-center gap-4 bg-surface p-4 text-left shadow-sm ring-1 ring-brand-primary md:p-5'
-                      : 'flex w-full items-center gap-4 bg-surface-soft p-4 text-left md:p-5'}
+                      ? 'flex w-full items-center gap-4 rounded-card bg-surface p-4 text-left shadow-subtle ring-1 ring-outline md:p-5'
+                      : 'flex w-full items-center gap-4 rounded-card bg-surface-muted p-4 text-left md:p-5'}
                     disabled={reviewed || isSubmitting || createReview.isPending}
                     key={item.id}
                     onClick={() => setSelectedOrderItemId(item.id)}
@@ -228,7 +235,7 @@ export const OrderReviewPage = () => {
                     <div className="min-w-0 space-y-1 break-words">
                       <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">{item.brandName}</p>
                       <p className="font-semibold">{item.productName}</p>
-                      <p className="text-sm text-text-secondary">{item.color} · {item.size}</p>
+                      <p className="text-sm text-text-secondary">{item.variantName}</p>
                       <p className="text-sm font-medium">{formatVnd(item.subtotal)}</p>
                       <span className="inline-block rounded bg-surface-muted px-2 py-1 text-xs text-text-secondary">
                         {reviewed ? 'Đã đánh giá' : isSelected ? 'Đang chọn' : 'Chưa đánh giá'}
@@ -239,16 +246,20 @@ export const OrderReviewPage = () => {
               })}
             </aside>
 
-            <form className="min-w-0 space-y-8 bg-surface p-5 shadow-sm md:p-8 lg:col-span-7" onSubmit={onSubmit}>
-              <div className="flex items-center gap-3 bg-surface-soft p-4">
+            <form className="min-w-0 space-y-7 rounded-card bg-surface p-5 shadow-subtle sm:p-8 lg:p-10 lg:col-span-7" onSubmit={onSubmit}>
+              <div className="flex items-center gap-3 rounded-card bg-surface-muted p-4">
                 <MessageSquare aria-hidden="true" className="size-5 shrink-0 text-text-secondary" />
                 <div className="min-w-0 break-words">
                   <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Viết nhận xét cho</p>
                   <h2 className="mt-1 font-semibold">{selectedItem?.productName}</h2>
+                  {selectedItem?.variantName ? <p className="mt-1 text-xs text-text-secondary">{selectedItem.variantName}</p> : null}
                 </div>
               </div>
               <section className="space-y-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-outline">Mức độ hài lòng</p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-text-secondary">Mức độ hài lòng</p>
+                  {selectedRating ? <span className="text-xs text-text-secondary">{selectedRating} / 5 sao</span> : null}
+                </div>
                 <StarRatingInput
                   error={errors.rating?.message}
                   onChange={(nextValue) => setValue('rating', nextValue, { shouldDirty: true, shouldValidate: true })}
@@ -262,8 +273,10 @@ export const OrderReviewPage = () => {
                   <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-outline">{selectedComment.length} / 1000</span>
                 </div>
                 <Textarea
+                  className="bg-surface-muted"
                   error={errors.comment?.message}
                   id="comment"
+                  maxLength={1000}
                   label="Nhận xét"
                   placeholder="Chia sẻ trải nghiệm về chất liệu và phom dáng."
                   rows={6}
@@ -275,10 +288,11 @@ export const OrderReviewPage = () => {
               {submitError ? <p className="text-sm text-danger" role="alert">{submitError}</p> : null}
 
               <div className="flex flex-wrap gap-3 border-t border-border pt-6">
-                <Button disabled={isSubmitting || createReview.isPending} size="lg" type="submit">
+                <Button className="tracking-normal" disabled={isSubmitting || createReview.isPending} size="sm" type="submit" variant="dark">
                   {createReview.isPending ? 'Đang gửi đánh giá…' : 'Gửi đánh giá'}
+                  <ArrowRight aria-hidden="true" className="size-4" />
                 </Button>
-                <Link className={buttonStyles({ variant: 'secondary', size: 'lg' })} to={routePaths.orderDetail(orderId)}>Hủy bỏ</Link>
+                <Link className={buttonStyles({ variant: 'muted', size: 'sm', className: 'tracking-normal' })} to={routePaths.orderDetail(orderId)}>Hủy bỏ</Link>
               </div>
             </form>
           </div>

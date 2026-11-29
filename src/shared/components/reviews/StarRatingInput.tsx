@@ -10,7 +10,7 @@ type StarRatingInputProps = {
 
 export const StarRatingInput = ({ error, onChange, value }: StarRatingInputProps) => (
   <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-1 sm:gap-3">
+    <div aria-label="Mức độ hài lòng" className="flex flex-wrap items-center" role="group">
       {Array.from({ length: 5 }).map((_, index) => {
         const starValue = index + 1;
         const isFilled = value >= starValue;
@@ -25,7 +25,7 @@ export const StarRatingInput = ({ error, onChange, value }: StarRatingInputProps
             type="button"
           >
             <Star
-              className={cn('h-8 w-8 md:h-10 md:w-10', isFilled ? 'fill-current text-text-primary' : 'text-border')}
+              className={cn('size-6', isFilled ? 'fill-current text-text-primary' : 'text-text-secondary')}
               strokeWidth={1.4}
             />
           </button>

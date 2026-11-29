@@ -1,10 +1,11 @@
-import { Truck } from 'lucide-react';
+import { FileText, Info, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
 import { OrderReturnsPanel } from '@/features/orders/components/OrderReturnsPanel';
-import { useCancelOrder, useOrderDetail } from '@/features/orders/hooks/useOrders';
+import { useCancelOrder } from '@/features/orders/hooks/useOrders';
+import { useCustomerOrder } from '@/shared/hooks/useCustomerOrder';
 import { usePaymentLifecycle } from '@/shared/hooks/usePaymentLifecycle';
 import { useShipmentByOrderId } from '@/shared/hooks/useShipment';
 import { ShipmentAlertBanner } from '@/shared/components/commerce/ShipmentAlertBanner';
@@ -20,7 +21,7 @@ import { PageSEO } from '@/shared/components/seo/PageSEO';
 import { Button } from '@/shared/components/ui/Button';
 import { buttonStyles } from '@/shared/components/ui/buttonStyles';
 import { isAuthenticationError } from '@/shared/lib/authErrors';
-import { getPaymentMethodLabel, getPaymentStatusLabel } from '@/shared/lib/commerceLabels';
+import { getPaymentMethodLabel, getPaymentProviderLabel, getPaymentStatusLabel } from '@/shared/lib/commerceLabels';
 import { getCancelledPaidMessage, getCheckoutHoldMessage } from '@/shared/lib/orderPaymentLifecycle';
 import { useUiStore } from '@/shared/stores/uiStore';
 import { formatAddress } from '@/shared/utils/formatAddress';
@@ -35,7 +36,7 @@ export const OrderDetailPage = () => {
   const { orderId = '' } = useParams();
   const addToast = useUiStore((state) => state.addToast);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const orderQuery = useOrderDetail(orderId);
+  const orderQuery = useCustomerOrder(orderId);
   const cancelOrder = useCancelOrder();
   const order = orderQuery.data;
   const shipmentQuery = useShipmentByOrderId(order?.id ?? '', orderQuery.isSuccess);
@@ -79,7 +80,7 @@ export const OrderDetailPage = () => {
         path={routePaths.orderDetail(orderId || 'order')}
         title="Order Detail"
       />
-      <Container className="space-y-8 pb-16 pt-28 md:space-y-10 md:pb-20 md:pt-32">
+      <Container className="space-y-6 pb-16 pt-24 md:space-y-7 md:pb-20 md:pt-[104px]">
         <BreadcrumbNav items={[
           { label: 'Trang chủ', href: routes.home },
           { label: 'Tài khoản', href: routes.profile },
@@ -105,20 +106,17 @@ export const OrderDetailPage = () => {
         ) : null}
         {order ? (
           <>
-            <div className="flex flex-col gap-5 rounded-md border border-border bg-surface p-5 md:p-8 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-subtle md:px-8 md:py-6 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <h1 className="mb-3 break-words text-xl font-bold tracking-tight md:text-2xl">Đơn hàng #{order.code}</h1>
                 <div className="flex flex-wrap items-center gap-3">
-                  <OrderStatusBadge status={order.status} />
-                  <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-outline">{formatDate(order.createdAt)}</span>
+                  <OrderStatusBadge locale="vi" status={order.status} />
+                  <time className="text-xs text-text-secondary" dateTime={order.createdAt}>Đặt lúc {formatDate(order.createdAt, { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
-                <p className="mt-4 max-w-2xl text-sm leading-7 text-text-secondary">
-                  Cập nhật {formatDate(order.updatedAt)}. Xem trạng thái vận chuyển, hóa đơn hoặc chi tiết đơn hàng.
-                </p>
               </div>
               <div className="flex flex-wrap gap-3">
                 {shipment ? (
-                  <Link className={buttonStyles({ variant: 'secondary' })} to={routePaths.orderTracking(order.id)}>
+                  <Link className={buttonStyles({ variant: 'muted', size: 'sm', className: 'tracking-normal' })} to={routePaths.orderTracking(order.id)}>
                     <Truck aria-hidden="true" className="size-4 shrink-0" /> Theo dõi vận chuyển
                   </Link>
                 ) : null}
@@ -132,8 +130,8 @@ export const OrderDetailPage = () => {
                     Thanh toán
                   </Link>
                 ) : null}
-                <Link className={buttonStyles({ variant: 'primary' })} to={routePaths.orderInvoice(order.id)}>
-                  Hóa đơn
+                <Link className={buttonStyles({ variant: 'dark', size: 'sm', className: 'tracking-normal' })} to={routePaths.orderInvoice(order.id)}>
+                  <FileText aria-hidden="true" className="size-4 shrink-0" /> Xem hóa đơn
                 </Link>
                 {canCancel ? (
                   <Button onClick={() => setConfirmOpen(true)} variant="secondary">
@@ -145,8 +143,9 @@ export const OrderDetailPage = () => {
 
             {shipment ? <ShipmentAlertBanner shipment={shipment} /> : null}
 
-            <section aria-labelledby="order-change-heading" className="space-y-2 rounded-md border border-border bg-surface p-5">
-              <h2 className="text-sm font-semibold" id="order-change-heading">Thay đổi đơn hàng</h2>
+            <section aria-labelledby="order-change-heading" className="relative space-y-2 rounded-card bg-surface-soft py-4 pl-12 pr-5">
+              <Info aria-hidden="true" className="absolute left-5 top-4 size-4 text-text-secondary" />
+              <h2 className="text-xs font-bold uppercase tracking-wide" id="order-change-heading">Thay đổi đơn hàng</h2>
               <p className="max-w-[70ch] text-sm leading-6 text-text-secondary">
                 {isCancelled
                   ? 'Để đặt lại, hãy chọn sản phẩm và kiểm tra địa chỉ, giá, phí vận chuyển, ưu đãi và tồn kho khi thanh toán đơn mới.'
@@ -169,9 +168,9 @@ export const OrderDetailPage = () => {
               </div>
             ) : null}
 
-            <div className="grid items-start gap-8 lg:grid-cols-12">
+            <div className="grid items-start gap-6 lg:grid-cols-12">
               <div className="min-w-0 space-y-6 lg:col-span-7">
-                <section className="rounded bg-surface p-5 shadow-sm md:p-8">
+                <section className="rounded-card bg-surface p-5 shadow-subtle md:p-7">
                   <div className="flex items-center gap-2"><h2 className="text-sm font-bold uppercase tracking-wide">Sản phẩm trong đơn</h2><span className="text-sm text-text-secondary">({order.items.length})</span></div>
                   <ul className="mt-5 divide-y divide-border">
                     {order.items.map((item) => (
@@ -180,7 +179,7 @@ export const OrderDetailPage = () => {
                         <div className="min-w-0 break-words">
                           <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">{item.brandName}</p>
                           <h3 className="mt-1 font-semibold">{item.productName}</h3>
-                          <p className="mt-2 text-sm text-text-secondary">Màu {item.color} · Cỡ {item.size}</p>
+                          <p className="mt-2 text-sm text-text-secondary">{item.variantName}</p>
                           <p className="mt-1 font-mono text-xs text-text-secondary">{item.sku} · SL {item.quantity}</p>
                         </div>
                         <p className="col-start-2 text-sm font-bold md:col-start-auto md:text-right">{formatVnd(item.subtotal)}</p>
@@ -199,7 +198,7 @@ export const OrderDetailPage = () => {
               </div>
 
               <div className="min-w-0 space-y-6 lg:col-span-5">
-                <section className="rounded bg-surface p-5 shadow-sm md:p-8">
+                <section className="rounded-card bg-surface p-5 shadow-subtle md:p-7">
                   <h2 className="text-sm font-bold uppercase tracking-wide">Chi tiết thanh toán</h2>
                   <dl className="mt-5 space-y-4 text-sm">
                     <div className="flex justify-between gap-3"><dt>Tạm tính</dt><dd>{formatVnd(order.subTotal)}</dd></div>
@@ -212,7 +211,7 @@ export const OrderDetailPage = () => {
                     <span className="font-semibold">{getPaymentMethodLabel(order.paymentMethod)}</span>
                   </div>
                 </section>
-                <section className="space-y-4 rounded bg-surface p-5 shadow-sm md:p-8">
+                <section className="space-y-4 rounded-card bg-surface p-5 shadow-subtle md:p-7">
                   <h2 className="text-sm font-bold uppercase tracking-wide">Thông tin nhận hàng</h2>
                   <div>
                     <p className="font-semibold">{order.shippingAddress.receiverName}</p>
@@ -233,10 +232,24 @@ export const OrderDetailPage = () => {
                     </div>
                   ) : null}
                 </section>
-                <section className="space-y-3 rounded bg-surface p-5 shadow-sm md:p-8">
-                  <h2 className="text-sm font-bold uppercase tracking-wide">Trạng thái thanh toán</h2>
+                <section className="space-y-3 rounded-card bg-surface p-5 shadow-subtle md:p-7">
+                  <h2 className="text-sm font-bold uppercase tracking-wide">Nhật ký thanh toán</h2>
                   {order.paymentStatus ? <p className="text-sm">Order payment status: {getPaymentStatusLabel(order.paymentStatus)}</p> : null}
                   {paymentQuery.data ? <p className="text-sm">Payment record: {getPaymentStatusLabel(paymentQuery.data.status)}</p> : null}
+                  {paymentQuery.data?.transactions.length ? (
+                    <ul aria-label="Giao dịch thanh toán" className="divide-y divide-border rounded-card bg-surface-muted px-3">
+                      {paymentQuery.data.transactions.map((transaction) => (
+                        <li className="space-y-2 break-words py-3 text-xs" key={transaction.id}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono font-semibold">{transaction.transactionCode}</span>
+                            <span className="font-medium">{formatVnd(transaction.amount)}</span>
+                          </div>
+                          <p className="text-text-secondary">{getPaymentProviderLabel(transaction.provider)} · {getPaymentStatusLabel(transaction.status)}</p>
+                          <time className="block text-text-secondary" dateTime={transaction.createdAt}>{formatDate(transaction.createdAt, { hour: '2-digit', minute: '2-digit' })}</time>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   {paymentQuery.isLoading ? <p role="status" className="text-sm text-text-secondary">Đang tải giao dịch…</p> : null}
                   {paymentQuery.isError && !(paymentQuery.error instanceof Error && 'code' in paymentQuery.error && paymentQuery.error.code === 'PAYMENT_NOT_FOUND') ? (
                     <div className="space-y-2">

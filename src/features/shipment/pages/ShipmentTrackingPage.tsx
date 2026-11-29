@@ -1,4 +1,4 @@
-import { ArrowUpRight, Copy, Truck } from 'lucide-react';
+import { ArrowUpRight, Copy, Package, Truck } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
@@ -6,6 +6,7 @@ import { ShipmentProgressBar } from '@/features/shipment/components/ShipmentProg
 import { ShipmentTimeline } from '@/features/shipment/components/ShipmentTimeline';
 import { SkeletonTimeline } from '@/features/shipment/components/SkeletonTimeline';
 import { ShipmentAlertBanner } from '@/shared/components/commerce/ShipmentAlertBanner';
+import { useCustomerOrder } from '@/shared/hooks/useCustomerOrder';
 import { useShipmentByOrderId } from '@/shared/hooks/useShipment';
 import { getCarrierTrackingUrl, getShipmentAttention, hasShipmentErrorCode, shipmentAttentionLabels, shipmentStatusLabels } from '@/shared/lib/shipmentTracking';
 import type { ShipmentStatus } from '@/shared/types/shipment.types';
@@ -17,6 +18,7 @@ import { PageSEO } from '@/shared/components/seo/PageSEO';
 import { Button } from '@/shared/components/ui/Button';
 import { buttonStyles } from '@/shared/components/ui/buttonStyles';
 import { useUiStore } from '@/shared/stores/uiStore';
+import { formatAddress } from '@/shared/utils/formatAddress';
 import { formatDate } from '@/shared/utils/formatDate';
 import { formatVnd } from '@/shared/utils/formatVnd';
 
@@ -42,6 +44,9 @@ export const ShipmentTrackingPage = () => {
   const trackingNumber = shipment?.trackingNumber?.trim();
   const trackingUrl = getCarrierTrackingUrl(shipment?.providerTrackingUrl);
   const isOrderMissing = hasShipmentErrorCode(shipmentQuery.error, 'ORDER_NOT_FOUND');
+  const parcelQuery = useCustomerOrder(orderId, Boolean(shipment));
+  const parcel = parcelQuery.isSuccess ? parcelQuery.data : undefined;
+  const deliveryDate = shipment?.deliveredAt ?? shipment?.estimatedDeliveryDate;
 
   const copyCode = async (value: string, label: string) => {
     try {
@@ -63,24 +68,39 @@ export const ShipmentTrackingPage = () => {
   return (
     <>
       <PageSEO description="Track the current shipment timeline and delivery progress for your order." noIndex path={routePaths.orderTracking(orderId || 'order')} title="Shipment Tracking" />
-      <Container className="space-y-8 pb-16 pt-28 md:space-y-10 md:pb-20 md:pt-32">
+      <Container className="space-y-6 pb-16 pt-24 md:space-y-8 md:pb-20 md:pt-[104px]">
         <BreadcrumbNav items={[
           { label: 'Trang chủ', href: routes.home },
+          { label: 'Tài khoản', href: routes.profile },
           { label: 'Đơn hàng', href: routes.orders },
           ...(isOrderMissing ? [] : [{ label: shipment?.orderCode ?? 'Chi tiết đơn', href: routePaths.orderDetail(orderId) }]),
           { label: 'Theo dõi vận đơn' },
         ]} />
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
           <div>
-            <h1 className="text-2xl font-light tracking-tight md:text-3xl">Theo dõi hành trình đơn hàng</h1>
-            {shipment ? <p className="mt-2 text-sm text-text-secondary">Đơn hàng #{shipment.orderCode}</p> : null}
+            {shipment ? (
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className={`inline-flex items-center gap-2 rounded-chip border px-2 py-1 text-xs ${attention === 'CARRIER_CANCELLED' ? shipmentToneClasses.RETURNED : shipmentToneClasses[shipment.status] ?? 'border-border text-text-secondary'}`}>
+                  <Truck aria-hidden="true" className="size-4 shrink-0" />
+                  {attention ? shipmentAttentionLabels[attention] : shipmentStatusLabels[shipment.status] ?? 'Đang cập nhật'}
+                </span>
+              </div>
+            ) : null}
+            <h1 className="break-words text-2xl font-light tracking-tight md:text-3xl">
+              Theo dõi hành trình đơn hàng{shipment?.orderCode ? ' #' + shipment.orderCode : ''}
+            </h1>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link className={buttonStyles({ variant: 'secondary' })} to={isOrderMissing ? routes.orders : routePaths.orderDetail(orderId)}>
               {isOrderMissing ? 'Về danh sách đơn hàng' : 'Xem chi tiết đơn hàng'}
             </Link>
+            {trackingNumber ? (
+              <Button className="tracking-normal" onClick={() => void copyCode(trackingNumber, 'Mã theo dõi')} size="sm" variant="muted">
+                <Copy aria-hidden="true" className="size-4 shrink-0" />Sao chép mã
+              </Button>
+            ) : null}
             {trackingUrl ? (
-              <a className={buttonStyles({ variant: 'primary' })} href={trackingUrl} rel="noopener noreferrer" target="_blank">
+              <a className={buttonStyles({ variant: 'dark', size: 'sm', className: 'tracking-normal' })} href={trackingUrl} rel="noopener noreferrer" target="_blank">
                 Tra cứu tại đơn vị vận chuyển <ArrowUpRight aria-hidden="true" className="ml-2 size-4" />
               </a>
             ) : null}
@@ -114,33 +134,46 @@ export const ShipmentTrackingPage = () => {
         {shipment ? (
           <div className="space-y-8">
             <ShipmentAlertBanner shipment={shipment} showDelay />
-            <div className="grid divide-y divide-border overflow-hidden rounded bg-surface shadow-sm md:grid-cols-3 md:divide-x md:divide-y-0">
-              <div className="space-y-2 p-5 md:p-6">
-                <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Trạng thái giao hàng</p>
-                <p className={`inline-flex items-center gap-2 rounded border px-2 py-1 text-sm ${attention === 'CARRIER_CANCELLED' ? shipmentToneClasses.RETURNED : shipmentToneClasses[shipment.status] ?? 'border-border text-text-secondary'}`}>
-                  <Truck aria-hidden="true" className="size-4 shrink-0" />
-                  {attention ? shipmentAttentionLabels[attention] : shipmentStatusLabels[shipment.status] ?? 'Đang cập nhật'}
-                </p>
-              </div>
-              <div className="space-y-2 p-5 md:p-6">
+            <div className="grid gap-4 md:grid-cols-3 md:gap-6">
+              <section className="space-y-2 rounded-card bg-surface p-5 shadow-subtle md:p-6">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                  {attention ? 'Phí vận chuyển' : shipment.deliveredAt ? 'Đã giao' : 'Dự kiến giao hàng'}
+                </h2>
+                {attention ? <p className="font-semibold">{formatVnd(shipment.shippingFee)}</p> : (
+                  <p className="font-semibold">{deliveryDate ? formatDate(deliveryDate) : 'Đang cập nhật'}</p>
+                )}
+              </section>
+              <div className="space-y-2 rounded-card bg-surface p-5 shadow-subtle md:p-6">
                 <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Đơn vị vận chuyển</p>
                 <p className="font-semibold">{shipment.carrier}</p>
-                <button className={codeButtonClassName} onClick={() => void copyCode(shipment.shipmentCode, 'Shipment code')} type="button">
+                <button className={codeButtonClassName} onClick={() => void copyCode(shipment.shipmentCode, 'Mã vận đơn')} type="button">
                   <Copy aria-hidden="true" className="mr-2 size-4 shrink-0" />{shipment.shipmentCode}
                 </button>
               </div>
-              <div className="space-y-2 p-5 md:p-6">
+              <section className="space-y-2 rounded-card bg-surface p-5 shadow-subtle md:p-6">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Địa chỉ giao hàng</h2>
+                {parcel ? (
+                  <>
+                    <p className="break-words text-sm font-semibold">{parcel.shippingAddress.receiverName}</p>
+                    <p className="break-words text-xs leading-5 text-text-secondary">{formatAddress(parcel.shippingAddress)}</p>
+                  </>
+                ) : (
+                  <p className="text-sm text-text-secondary">{parcelQuery.isError ? 'Chưa tải được địa chỉ giao hàng.' : 'Đang tải địa chỉ…'}</p>
+                )}
                 <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Mã theo dõi</p>
                 {trackingNumber ? (
                   <button className={codeButtonClassName} onClick={() => void copyCode(trackingNumber, 'Mã theo dõi')} type="button">
                     <Copy aria-hidden="true" className="mr-2 size-4 shrink-0" />{trackingNumber}
                   </button>
                 ) : <p className="text-sm text-text-secondary">Chưa có mã theo dõi</p>}
-              </div>
+              </section>
             </div>
-            <div className="grid items-start gap-8 lg:grid-cols-12">
-              <section aria-labelledby="shipment-timeline-heading" className="min-w-0 overflow-hidden rounded bg-surface shadow-sm lg:col-span-8">
-                <h2 id="shipment-timeline-heading" className="border-b border-border px-5 py-5 text-lg font-medium md:px-8">Hành trình vận chuyển</h2>
+            <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-10">
+              <section aria-labelledby="shipment-timeline-heading" className="min-w-0 overflow-hidden rounded-card bg-surface shadow-subtle lg:col-span-7">
+                <header className="border-b border-border px-5 py-5 md:px-8">
+                  <h2 id="shipment-timeline-heading" className="text-lg font-medium">Hành trình vận chuyển</h2>
+                  {shipment.events.length ? <p className="mt-1 text-xs text-text-secondary">Các mốc cập nhật từ đơn vị vận chuyển</p> : null}
+                </header>
                 <ShipmentTimeline shipment={shipment} />
                 {!attention && shipmentStatusLabels[shipment.status] ? (
                   <div className="border-t border-border p-5 md:p-8">
@@ -148,23 +181,36 @@ export const ShipmentTrackingPage = () => {
                   </div>
                 ) : null}
               </section>
-              <aside className="min-w-0 space-y-5 lg:col-span-4">
-                <section className="rounded bg-surface p-5 shadow-sm md:p-6">
-                  {attention ? (
-                    <h2 className="text-sm font-bold uppercase tracking-wide">Phí vận chuyển</h2>
-                  ) : (
-                    <>
-                      <h2 className="text-sm font-bold uppercase tracking-wide">{shipment.deliveredAt ? 'Đã giao' : 'Dự kiến giao hàng'}</h2>
-                      <p className="mt-3 text-sm text-text-secondary">
-                        {shipment.deliveredAt || shipment.estimatedDeliveryDate
-                          ? formatDate(shipment.deliveredAt ?? shipment.estimatedDeliveryDate ?? '')
-                          : 'Đang chờ thông tin từ đơn vị vận chuyển.'}
-                      </p>
-                    </>
-                  )}
-                  <p className={attention ? 'mt-3 text-sm' : 'mt-3 border-t border-border pt-3 text-sm'}>
-                    {attention ? '' : 'Phí vận chuyển '}{formatVnd(shipment.shippingFee)}
-                  </p>
+              <aside className="min-w-0 space-y-5 lg:col-span-5">
+                <section className="rounded-card bg-surface p-5 shadow-subtle md:p-6">
+                  <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
+                    <Package aria-hidden="true" className="size-4 shrink-0" />Sản phẩm trong đơn{parcel ? ' (' + parcel.totalItems + ')' : ''}
+                  </h2>
+                  {parcel ? (
+                    <ul className="mt-4 divide-y divide-border">
+                      {parcel.items.map((item) => (
+                        <li className="flex gap-3 py-3" key={item.id}>
+                          <img alt={item.primaryImage.alt} className="aspect-[4/5] w-14 shrink-0 self-start rounded-chip object-cover" height={item.primaryImage.height} loading="lazy" src={item.primaryImage.src} width={item.primaryImage.width} />
+                          <div className="min-w-0 flex-1 break-words text-xs leading-5">
+                            <p className="font-semibold">{item.productName}</p>
+                            {item.variantName ? <p className="text-text-secondary">{item.variantName}</p> : null}
+                            <div className="flex flex-wrap justify-between gap-x-2">
+                              <span className="text-text-secondary">SL {item.quantity}</span>
+                              <span className="font-semibold">{formatVnd(item.subtotal)}</span>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {parcelQuery.isLoading ? <p className="mt-3 text-sm text-text-secondary" role="status">Đang tải sản phẩm…</p> : null}
+                  {parcelQuery.isError ? (
+                    <div className="mt-3 space-y-2">
+                      <p className="text-sm text-text-secondary">Chưa tải được sản phẩm trong đơn.</p>
+                      <Button onClick={() => void parcelQuery.refetch()} size="sm" variant="secondary">Thử tải lại sản phẩm</Button>
+                    </div>
+                  ) : null}
+                  {!attention ? <p className="mt-3 flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm"><span>Phí vận chuyển</span><span>{formatVnd(shipment.shippingFee)}</span></p> : null}
                 </section>
                 {shipment.note ? (
                   <section className="rounded bg-surface p-5 shadow-sm">
