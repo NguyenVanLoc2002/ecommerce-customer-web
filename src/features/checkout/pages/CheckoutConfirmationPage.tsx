@@ -1,29 +1,69 @@
-import { formatVnd } from '@/shared/utils/formatVnd';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, Check, CircleAlert, Hourglass, Info } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { queryKeys } from '@/constants/queryKeys';
 import { routePaths, routes } from '@/constants/routes';
 import { useCheckoutStore } from '@/features/checkout/stores/checkoutStore';
-import { OrderStatusBadge } from '@/shared/components/commerce/OrderStatusBadge';
-import { OrderSummaryPanel } from '@/shared/components/commerce/OrderSummaryPanel';
+import { CheckoutCost } from '@/features/checkout/components/CheckoutCost';
+import { CheckoutItems } from '@/features/checkout/components/CheckoutItems';
+import { getCustomerOrder } from '@/shared/services/getCustomerOrder';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { Container } from '@/shared/components/layout/Container';
 import { JsonLd } from '@/shared/components/seo/JsonLd';
 import { PageSEO } from '@/shared/components/seo/PageSEO';
 import { Button } from '@/shared/components/ui/Button';
 import { buttonStyles } from '@/shared/components/ui/buttonStyles';
-import { getPaymentMethodLabel, getPaymentProviderLabel } from '@/shared/lib/commerceLabels';
+import { getPaymentProviderLabel } from '@/shared/lib/commerceLabels';
 import { canStartOrRetryOnlinePayment, getCancelledPaidMessage, getCheckoutHoldMessage } from '@/shared/lib/orderPaymentLifecycle';
 import { useUiStore } from '@/shared/stores/uiStore';
-import { ORDER_STATUSES, PAYMENT_METHODS } from '@/shared/types/enums';
-import { PAYMENT_PROVIDERS } from '@/shared/types/payment.types';
+import { ORDER_STATUSES, PAYMENT_METHODS, type OrderStatus } from '@/shared/types/enums';
+import { PAYMENT_PROVIDERS, PAYMENT_STATUSES } from '@/shared/types/payment.types';
+import { formatCheckoutDeliveryEstimate } from '@/features/checkout/lib/formatCheckoutDeliveryEstimate';
 import { formatAddress } from '@/shared/utils/formatAddress';
 import { formatDate } from '@/shared/utils/formatDate';
+
+const statusLabels: Record<OrderStatus, string> = {
+  PENDING: 'Chờ xác nhận',
+  AWAITING_PAYMENT: 'Chờ thanh toán',
+  CONFIRMED: 'Đã xác nhận',
+  PROCESSING: 'Đang xử lý',
+  SHIPPED: 'Đang giao',
+  DELIVERED: 'Đã giao',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
+};
+
+const paymentStatusLabels = new Map<string, string>([
+  [PAYMENT_STATUSES.PENDING, 'Chờ thanh toán'],
+  [PAYMENT_STATUSES.INITIATED, 'Đã khởi tạo thanh toán'],
+  [PAYMENT_STATUSES.PROCESSING, 'Đang xử lý thanh toán'],
+  [PAYMENT_STATUSES.PAID, 'Đã thanh toán'],
+  [PAYMENT_STATUSES.FAILED, 'Thanh toán thất bại'],
+  [PAYMENT_STATUSES.CANCELLED, 'Thanh toán đã hủy'],
+  [PAYMENT_STATUSES.EXPIRED, 'Thanh toán đã hết hạn'],
+  [PAYMENT_STATUSES.REFUNDED, 'Đã hoàn tiền'],
+  [PAYMENT_STATUSES.PARTIALLY_REFUNDED, 'Đã hoàn tiền một phần'],
+  ['NOT_REQUIRED', 'Không cần thanh toán'],
+]);
 
 export const CheckoutConfirmationPage = () => {
   const navigate = useNavigate();
   const addToast = useUiStore((state) => state.addToast);
-  const confirmationOrder = useCheckoutStore((state) => state.confirmationOrder);
+  const snapshot = useCheckoutStore((state) => state.confirmationOrder);
+  const orderId = snapshot?.id ?? '';
+  const verifyOnline = Boolean(orderId && snapshot?.paymentMethod === PAYMENT_METHODS.ONLINE);
+  const orderQuery = useQuery({
+    queryKey: queryKeys.orders.detail(orderId),
+    queryFn: () => getCustomerOrder(orderId),
+    enabled: verifyOnline,
+    refetchOnMount: 'always',
+    retry: false,
+  });
+  const confirmationOrder = orderQuery.data ?? snapshot;
+  const verificationFailed = verifyOnline && orderQuery.isError;
+  const checkingStatus = verifyOnline && !verificationFailed && (orderQuery.isPending || orderQuery.isFetching);
   const paymentProvider = useCheckoutStore((state) => state.paymentProvider);
   const resetCheckout = useCheckoutStore((state) => state.resetCheckout);
   const [copied, setCopied] = useState(false);
@@ -34,7 +74,7 @@ export const CheckoutConfirmationPage = () => {
         orderPaymentStatus: confirmationOrder.paymentStatus,
       }
     : null;
-  const requiresOnlinePayment = lifecycle ? canStartOrRetryOnlinePayment(lifecycle) : false;
+  const requiresOnlinePayment = lifecycle && orderQuery.isSuccess && !orderQuery.isFetching && canStartOrRetryOnlinePayment(lifecycle);
 
   if (!confirmationOrder) {
     return (
@@ -44,7 +84,7 @@ export const CheckoutConfirmationPage = () => {
           <EmptyState
             action={
               <Link className={buttonStyles({})} to={routes.orders}>
-                View orders
+                Xem đơn hàng
               </Link>
             }
             className="border-border bg-surface px-6 py-16"
@@ -56,27 +96,32 @@ export const CheckoutConfirmationPage = () => {
     );
   }
 
-  const paymentProviderLabel =
-    confirmationOrder.paymentMethod === PAYMENT_METHODS.ONLINE ? getPaymentProviderLabel(paymentProvider) : getPaymentMethodLabel(confirmationOrder.paymentMethod);
-  const paymentActionLabel =
-    paymentProvider === PAYMENT_PROVIDERS.PAYPAL
-      ? 'Pay with PayPal'
-      : paymentProvider === PAYMENT_PROVIDERS.MOCK
-        ? 'Continue to Mock payment'
-        : 'Pay with MoMo';
+  const status = confirmationOrder.status;
+  const isCancelled = status === ORDER_STATUSES.CANCELLED;
   const cancelledPaidMessage = lifecycle ? getCancelledPaidMessage(lifecycle) : null;
-  const holdMessage = lifecycle ? getCheckoutHoldMessage(lifecycle) : null;
-  const confirmationTitle = cancelledPaidMessage
-    ? 'Payment recorded, order cancelled.'
-    : confirmationOrder.status === ORDER_STATUSES.PENDING
-      ? 'Order placed, awaiting confirmation.'
-      : confirmationOrder.status === ORDER_STATUSES.AWAITING_PAYMENT
-        ? 'Order placed, payment pending.'
-        : 'Order status updated.';
+  const awaitingOrderUpdate = status === ORDER_STATUSES.AWAITING_PAYMENT && confirmationOrder.paymentStatus === PAYMENT_STATUSES.PAID;
+  const holdMessage = awaitingOrderUpdate
+    ? 'Hệ thống đã ghi nhận thanh toán và đang cập nhật trạng thái đơn hàng.'
+    : lifecycle ? getCheckoutHoldMessage(lifecycle) : null;
+  const providerLabel = getPaymentProviderLabel(paymentProvider);
+  const paymentLabel = confirmationOrder.paymentMethod === PAYMENT_METHODS.ONLINE
+    ? providerLabel : confirmationOrder.paymentMethod === PAYMENT_METHODS.COD ? 'Thanh toán khi nhận hàng (COD)' : 'Đơn đổi hàng';
+  const paymentStatusLabel = !checkingStatus && !verificationFailed && confirmationOrder.paymentStatus
+    ? paymentStatusLabels.get(confirmationOrder.paymentStatus) : undefined;
+  const currentStatusLabel = verificationFailed ? 'Chưa xác minh' : checkingStatus ? 'Đang kiểm tra'
+    : awaitingOrderUpdate ? 'Chờ cập nhật đơn' : statusLabels[status];
+  const title = verificationFailed || checkingStatus ? 'Kiểm tra trạng thái đơn hàng' : isCancelled
+    ? cancelledPaidMessage ? 'Đã ghi nhận thanh toán, đơn đã hủy' : 'Đơn hàng đã hủy'
+    : awaitingOrderUpdate ? 'Đã ghi nhận thanh toán'
+      : status === ORDER_STATUSES.PENDING || status === ORDER_STATUSES.AWAITING_PAYMENT
+        ? 'Đơn hàng đã được tạo thành công' : 'Trạng thái đơn hàng đã cập nhật';
+  const StatusIcon = verificationFailed || isCancelled ? CircleAlert : checkingStatus || requiresOnlinePayment ? Hourglass : Check;
+  const address = confirmationOrder.shippingAddress;
+  const deliveryEstimateLabel = formatCheckoutDeliveryEstimate(confirmationOrder.deliveryEstimate);
 
   return (
     <>
-      <PageSEO description="Order placed successfully. Review the confirmation details and continue to order history." noIndex path={routes.checkoutConfirmation} title="Order Confirmation" />
+      <PageSEO description="Review the order confirmation, delivery and payment status." noIndex path={routes.checkoutConfirmation} title="Order Confirmation" />
       <JsonLd
         data={{
           '@context': 'https://schema.org',
@@ -101,115 +146,85 @@ export const CheckoutConfirmationPage = () => {
           })),
         }}
       />
-      <Container className="mx-auto max-w-3xl space-y-6 px-5 py-6 md:py-10">
-        <div className="space-y-8">
-          <section className="space-y-6">
-            <div className="rounded-sm border border-border bg-surface px-6 py-8 text-center md:px-10 md:py-12">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-text-secondary">Fashion Shop · Xác nhận đơn</p>
-              <h1 className="mt-4 text-xl font-semibold tracking-tight text-text-primary md:text-3xl">{confirmationTitle}</h1>
-              <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-text-secondary">
-                {cancelledPaidMessage ?? holdMessage ?? (
-                  <>Đơn {confirmationOrder.code} được tạo lúc {formatDate(confirmationOrder.createdAt)}. Trạng thái hiện tại: {confirmationOrder.status}.</>
-                )}
-              </p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                <OrderStatusBadge status={confirmationOrder.status} />
-                <button
-                  className="border border-border px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-text-primary transition-colors hover:border-text-primary"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(confirmationOrder.code);
-                      setCopied(true);
-                    } catch {
-                      addToast({
-                        tone: 'danger',
-                        title: 'Copy failed',
-                        description: 'Clipboard access is unavailable in this browser context.',
-                      });
-                    }
-                  }}
-                  type="button"
-                >
-                  {copied ? 'Copied' : confirmationOrder.code}
-                </button>
-              </div>
-              <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                {requiresOnlinePayment ? (
-                  <Button onClick={() => navigate(routePaths.paymentResult(confirmationOrder.id, paymentProvider))} size="lg">
-                    {paymentActionLabel}
-                  </Button>
-                ) : null}
-                  <Button onClick={() => navigate(routePaths.orderDetail(confirmationOrder.id))} size="lg">
-                  Xem chi tiết đơn hàng
-                </Button>
-                <Button
-                  onClick={() => {
-                    resetCheckout();
-                    navigate(routes.home);
-                  }}
-                  size="lg"
-                  variant="ghost"
-                >
-                  Tiếp tục mua sắm
-                </Button>
-              </div>
+      <div className="checkout-confirmation">
+        <span className="checkout-chip checkout-confirmation-mobile-status uppercase md:!hidden">{currentStatusLabel}</span>
+        <section className="checkout-confirmation-hero">
+          <div className="checkout-confirmation-icon"><StatusIcon aria-hidden="true" size={26} /></div>
+          <p className="checkout-kicker">Fashion Shop · Xác nhận đơn</p>
+          <h1>{title}</h1>
+          <div className="checkout-confirmation-meta">
+            <span className="text-xs text-text-secondary">Mã đơn hàng:</span>
+            <button
+              aria-label={copied ? 'Đã sao chép mã đơn hàng' : `Sao chép mã đơn hàng ${confirmationOrder.code}`}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(confirmationOrder.code);
+                  setCopied(true);
+                } catch {
+                  addToast({ tone: 'danger', title: 'Không sao chép được', description: 'Trình duyệt không cho phép truy cập bộ nhớ tạm.' });
+                }
+              }}
+              type="button"
+            >
+              {copied ? 'Đã sao chép' : confirmationOrder.code}
+            </button>
+            <span className="checkout-chip">{requiresOnlinePayment ? currentStatusLabel + ' qua ' + providerLabel : currentStatusLabel}</span>
+          </div>
+          {checkingStatus ? <p className="checkout-info text-left" role="status"><Hourglass size={16} aria-hidden="true" /> Đang kiểm tra tình trạng thanh toán…</p> : null}
+          {verificationFailed ? (
+            <div className="checkout-info checkout-info--error text-left" role="alert">
+              <CircleAlert size={16} aria-hidden="true" />
+              <p>Chưa tải được trạng thái mới nhất của đơn hàng.</p>
+              <button className="checkout-link ml-auto shrink-0 underline" onClick={() => void orderQuery.refetch()} type="button">Thử lại</button>
             </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <section className="border border-border bg-surface px-5 py-5 md:px-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-text-secondary">Thông tin đơn hàng</p>
-                <ul className="mt-4 space-y-3 text-sm leading-7 text-text-secondary">
-                  <li>Trạng thái đơn hàng: {confirmationOrder.status}.</li>
-                  <li>Phương thức thanh toán: {paymentProviderLabel}.</li>
-                  <li>Mã đơn hàng: <span className="font-mono">{confirmationOrder.code}</span>.</li>
-                </ul>
-              </section>
-              <section className="border border-border bg-surface px-5 py-5 md:px-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-text-secondary">Thông tin giao hàng</p>
-                <h2 className="mt-2 text-base font-semibold text-text-primary">{confirmationOrder.shippingAddress.receiverName}</h2>
-                <p className="mt-4 text-sm uppercase tracking-[0.08em] text-text-secondary">{confirmationOrder.shippingAddress.phoneNumber}</p>
-                <p className="mt-3 text-sm leading-7 text-text-secondary">{formatAddress(confirmationOrder.shippingAddress)}</p>
-              </section>
+          ) : null}
+          {!verificationFailed && !checkingStatus && (holdMessage || cancelledPaidMessage) ? (
+            <div className="checkout-info text-left">
+              <Info aria-hidden="true" size={16} />
+              <div><p className="mb-1 font-semibold text-text-primary">{requiresOnlinePayment ? `Quy trình xác nhận giao dịch ${providerLabel}` : 'Trạng thái đơn hàng'}</p><p>{cancelledPaidMessage ?? holdMessage}</p></div>
             </div>
-
-            <section className="border border-border bg-surface px-5 py-5 md:px-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-text-secondary">Đơn vị vận chuyển</p>
-              <h2 className="mt-2 text-base font-semibold text-text-primary">{confirmationOrder.carrierName ?? 'Carrier not selected'}</h2>
-              <p className="mt-4 text-sm leading-7 text-text-secondary">
-                {confirmationOrder.carrierName
-                  ? `${confirmationOrder.carrierCode ?? confirmationOrder.carrierName}${confirmationOrder.carrierProviderType ? ` / ${confirmationOrder.carrierProviderType}` : ''}.`
-                  : 'This order was created without a selected carrier. Shipping follows the server order response.'}
-              </p>
+          ) : null}
+          <div className="checkout-confirmation-actions">
+            {requiresOnlinePayment ? (
+              <Button className="checkout-next" onClick={() => navigate(routePaths.paymentResult(confirmationOrder.id, paymentProvider))}>
+                {paymentProvider === PAYMENT_PROVIDERS.MOCK ? 'Tiếp tục với Mock payment' : `Mở cổng thanh toán ${providerLabel}`} <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            ) : null}
+            <Link className={buttonStyles({ className: 'checkout-next checkout-confirmation-detail-action', variant: 'secondary' })} to={routePaths.orderDetail(confirmationOrder.id)}>
+              Xem chi tiết đơn hàng
+            </Link>
+          </div>
+          <button className="checkout-link mt-2 text-text-secondary" onClick={() => { resetCheckout(); navigate(routes.home); }} type="button">
+            Tiếp tục mua sắm tại cửa hàng <ArrowRight aria-hidden="true" size={13} />
+          </button>
+        </section>
+        <div className="checkout-confirmation-details">
+          <div className="checkout-section-title max-md:!hidden">
+            <h2>Tóm tắt đơn hàng</h2><p className="text-xs text-text-secondary">Ngày tạo: {formatDate(confirmationOrder.createdAt)}</p>
+          </div>
+          {confirmationOrder.items.length ? (
+            <section className="checkout-panel checkout-confirmation-items order-first md:order-last md:bg-transparent md:p-0">
+              <div className="checkout-section-title mb-3"><h2>Kiện hàng tóm tắt</h2><span className="text-xs text-text-secondary">{confirmationOrder.totalItems} sản phẩm</span></div>
+              <CheckoutItems items={confirmationOrder.items} />
             </section>
-
-            <section className="border border-border bg-surface px-5 py-5 md:px-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-text-secondary">Sản phẩm trong đơn</p>
-              <div className="mt-6 divide-y divide-border">
-                {confirmationOrder.items.map((item) => (
-                  <div className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-start gap-3 py-3" key={item.id}><img
-                    alt={item.primaryImage.alt}
-                    className="aspect-[4/5] w-full bg-surface-soft object-cover"
-                    height={item.primaryImage.height}
-                    loading="lazy"
-                    src={item.primaryImage.src}
-                    width={item.primaryImage.width}
-                  /><div><p className="text-sm font-medium">{item.productName}</p><p className="mt-1 text-xs text-text-secondary">{[item.color, item.size].filter(Boolean).join(' / ')} · SL {item.quantity}</p></div><p className="text-sm">{formatVnd(item.subtotal)}</p></div>
-                ))}
-              </div>
-            </section>
+          ) : null}
+          <section className="checkout-panel checkout-confirmation-information md:bg-transparent md:p-0">
+            <h2 className="checkout-section-heading mb-3 border-b border-border pb-3 md:border-0 md:pb-0">Thông tin đặt hàng</h2>
+            <dl className="checkout-confirmation-data">
+              <div><dt>Người nhận</dt><dd>{address.receiverName}<span className="text-text-secondary">{address.phoneNumber}</span></dd></div>
+              <div><dt>Địa chỉ nhận</dt><dd>{formatAddress(address)}</dd></div>
+              {confirmationOrder.carrierName ? <div><dt>Vận chuyển</dt><dd>{confirmationOrder.carrierName}{deliveryEstimateLabel ? <span className="text-text-secondary">{deliveryEstimateLabel}</span> : null}</dd></div> : null}
+              <div className="md:!hidden"><dt>Phương thức</dt><dd>{paymentLabel}</dd></div>
+              {paymentStatusLabel ? <div><dt>Trạng thái thanh toán</dt><dd>{paymentStatusLabel}</dd></div> : null}
+            </dl>
+            <div className="mt-3 md:hidden"><CheckoutCost final totalOnly totals={confirmationOrder} /></div>
           </section>
-          <OrderSummaryPanel
-            supplementary={
-              <div className="space-y-3 text-sm leading-7 text-text-secondary">
-                <p>Mã đơn hàng <span className="font-mono">{confirmationOrder.code}</span>.</p>
-                <p>Thanh toán: {getPaymentMethodLabel(confirmationOrder.paymentMethod)} · {confirmationOrder.paymentStatus ?? 'Chưa có trạng thái thanh toán'}.</p>
-              </div>
-            }
-            title="Tóm tắt đơn hàng"
-            totals={confirmationOrder}
-          />
+          <section className="checkout-panel hidden md:block">
+            <p className="mb-3 text-xs font-semibold">Phương thức: {paymentLabel}</p>
+            <CheckoutCost final totals={confirmationOrder} voucherCode={confirmationOrder.voucherCode} />
+          </section>
         </div>
-      </Container>
+      </div>
     </>
   );
 };

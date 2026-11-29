@@ -47,9 +47,9 @@ export const PaymentOrderSummary = ({ order, title = 'Tóm tắt đơn hàng', s
           <MapPin aria-hidden="true" className="size-4" />
           Địa chỉ nhận hàng
         </h3>
-        <p className="mt-3 text-sm font-semibold">{order.shippingReceiverName}</p>
+        <p className="mt-3 text-sm font-semibold">{order.receiverName ?? order.shippingReceiverName}</p>
         <p className="mt-1 break-words text-sm leading-relaxed text-text-secondary">
-          {[order.shippingStreetAddress, order.shippingWard, order.shippingDistrict, order.shippingCity].filter(Boolean).join(', ')}
+          {[order.shippingStreet ?? order.shippingStreetAddress, order.shippingWard, order.shippingDistrict, order.shippingCity].filter(Boolean).join(', ')}
         </p>
         {order.carrierName ? <p className="mt-2 text-sm text-text-secondary">{order.carrierName}</p> : null}
       </div>

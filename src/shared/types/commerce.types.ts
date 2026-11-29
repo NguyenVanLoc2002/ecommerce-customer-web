@@ -104,6 +104,7 @@ export interface CommerceOrder extends CartTotals {
   carrierCode?: string;
   carrierName?: string;
   carrierProviderType?: string;
+  deliveryEstimate?: DeliveryEstimate;
   paymentMethod: PaymentMethod;
   paymentStatus?: string;
   customerNote: string;
@@ -243,11 +244,15 @@ export interface OrderResponse {
   carrierCode: string | null;
   carrierName: string | null;
   carrierProviderType: string | null;
-  shippingReceiverName: string;
-  shippingPhoneNumber: string;
-  shippingStreetAddress: string;
+  deliveryEstimate?: DeliveryEstimate;
+  receiverName?: string;
+  receiverPhone?: string;
+  shippingStreet?: string;
+  shippingReceiverName?: string;
+  shippingPhoneNumber?: string;
+  shippingStreetAddress?: string;
   shippingWard: string;
-  shippingDistrict: string;
+  shippingDistrict?: string | null;
   shippingCity: string;
   shippingPostalCode: string | null;
   subTotal: number;

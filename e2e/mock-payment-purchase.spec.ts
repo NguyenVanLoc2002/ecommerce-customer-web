@@ -121,8 +121,15 @@ test.describe('Mock payment purchase journey', () => {
       await expect(page).toHaveURL(/\/(?:profile)?$/);
 
       await page.goto(`/products/${process.env.E2E_PRODUCT_SLUG}`);
-      await page.getByRole('button', { name: 'Add to Bag' }).click();
-      await expect(page.getByText('Added to bag')).toBeVisible();
+      const variantGroups = page.getByRole('main').locator('fieldset').filter({
+        has: page.locator('button[aria-pressed]'),
+      });
+      await expect(variantGroups.first(), 'The fixture product must have selectable variants.').toBeVisible();
+      for (const group of await variantGroups.all()) {
+        await group.locator('button[aria-pressed]:enabled').first().click();
+      }
+      await page.getByRole('button', { name: 'Thêm vào giỏ hàng', exact: true }).click();
+      await expect(page.getByRole('status').filter({ hasText: /^Đã thêm vào giỏ$/ })).toBeVisible();
 
       const cartBeforeOrderResponse = await customerApi.get('cart');
       expect(cartBeforeOrderResponse.ok()).toBeTruthy();
@@ -137,8 +144,8 @@ test.describe('Mock payment purchase journey', () => {
         (response) => response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/carriers/checkout-options'),
       );
       await page.goto('/cart');
-      await page.getByRole('button', { name: 'Proceed to payment' }).click();
-      await expect(page.getByRole('heading', { name: 'Shipping Destination' })).toBeVisible();
+      await page.getByRole('button', { name: 'Tiến hành đặt hàng' }).click();
+      await expect(page.getByRole('heading', { name: /Địa chỉ giao hàng|Địa chỉ nhận hàng/ })).toBeVisible();
       const carrierOptionsApiResponse = await carrierOptionsResponse;
       expect(carrierOptionsApiResponse.ok()).toBeTruthy();
       const carrierOptions = unwrap<CheckoutCarrierOption[]>(await carrierOptionsApiResponse.json());
@@ -160,23 +167,23 @@ test.describe('Mock payment purchase journey', () => {
         expect(carrierPreview.shippingFee).toBeGreaterThanOrEqual(0);
         expect(carrierPreview.totalAmount).toBeGreaterThan(0);
       } else {
-        await expect(page.getByRole('heading', { name: 'No carrier available' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Phương thức vận chuyển' })).toBeVisible();
       }
 
-      await page.getByRole('button', { name: 'Continue to payment' }).click();
-      await expect(page.getByRole('heading', { name: 'Payment Method' })).toBeVisible();
+      await page.getByRole('button', { name: /Tiếp tục sang bước thanh toán/i }).click();
+      await expect(page.getByRole('heading', { name: /Phương thức thanh toán|Chọn cách bạn thanh toán/ })).toBeVisible();
       await page.getByRole('button', { name: /online/i }).first().click();
       await page.getByRole('button', { name: /Mock payment/ }).click();
-      await page.getByRole('button', { name: 'Continue to rewards' }).click();
-      await page.getByRole('button', { name: 'Continue to review' }).click();
+      await page.getByRole('button', { name: /Tiếp tục sang bước khuyến mãi/i }).click();
+      await page.getByRole('button', { name: /Tiếp tục sang bước xem lại đơn hàng/i }).click();
       const createOrderRequest = page.waitForRequest(
         (request) => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/api/v1/orders'),
       );
       const createOrderResponse = page.waitForResponse(
         (response) => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/api/v1/orders'),
       );
-      await page.getByRole('button', { name: 'Place order' }).click();
-      await expect(page.getByRole('heading', { name: 'Order Confirmed.' })).toBeVisible();
+      await page.getByRole('button', { name: /Đặt hàng và thanh toán/i }).click();
+      await expect(page.getByRole('heading', { name: 'Đơn hàng đã được tạo thành công' })).toBeVisible();
       const createOrderPayload = (await createOrderRequest).postDataJSON() as CheckoutRequestBody;
       expect(createOrderPayload.shippingFee).toBeUndefined();
       expect(createOrderPayload.discountAmount).toBeUndefined();
@@ -195,7 +202,7 @@ test.describe('Mock payment purchase journey', () => {
       const mockCompletionResponse = page.waitForResponse(
         (response) => response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/payments/mock/complete'),
       );
-      await page.getByRole('button', { name: 'Continue to Mock payment' }).click();
+      await page.getByRole('button', { name: /Tiếp tục với Mock payment/i }).click();
 
       const initiatedPaymentRequest = await initiatePaymentRequest;
       expect(initiatedPaymentRequest.postDataJSON()).toEqual({ provider: 'MOCK' });
