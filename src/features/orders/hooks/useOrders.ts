@@ -1,19 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '@/constants/queryKeys';
-import { ordersService } from '@/features/orders/services/ordersService';
+import { ordersService, type OrderHistoryFilters } from '@/features/orders/services/ordersService';
 
-export const useOrders = () =>
+export const useOrders = (filters: OrderHistoryFilters) =>
   useQuery({
-    queryKey: queryKeys.orders.list,
-    queryFn: ordersService.getOrders,
-  });
-
-export const useOrderDetail = (orderId: string) =>
-  useQuery({
-    queryKey: queryKeys.orders.detail(orderId),
-    queryFn: () => ordersService.getOrderById(orderId),
-    enabled: Boolean(orderId),
+    queryKey: [...queryKeys.orders.list, filters],
+    queryFn: () => ordersService.getOrders(filters),
   });
 
 export const useCancelOrder = () => {

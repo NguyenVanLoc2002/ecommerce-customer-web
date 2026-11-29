@@ -3,9 +3,21 @@ import { ORDER_STATUSES, type OrderStatus } from '@/shared/types/enums';
 
 type OrderStatusBadgeProps = {
   status: OrderStatus;
+  locale?: 'en' | 'vi';
 };
 
-const labels: Record<OrderStatus, string> = {
+const vietnameseLabels: Record<OrderStatus, string> = {
+  [ORDER_STATUSES.PENDING]: 'Chờ xác nhận',
+  [ORDER_STATUSES.AWAITING_PAYMENT]: 'Chờ thanh toán',
+  [ORDER_STATUSES.CONFIRMED]: 'Đã xác nhận',
+  [ORDER_STATUSES.PROCESSING]: 'Đang xử lý',
+  [ORDER_STATUSES.SHIPPED]: 'Đang giao hàng',
+  [ORDER_STATUSES.DELIVERED]: 'Đã giao hàng',
+  [ORDER_STATUSES.COMPLETED]: 'Hoàn tất',
+  [ORDER_STATUSES.CANCELLED]: 'Đã hủy',
+};
+
+const englishLabels: Record<OrderStatus, string> = {
   [ORDER_STATUSES.PENDING]: 'Pending',
   [ORDER_STATUSES.AWAITING_PAYMENT]: 'Awaiting Payment',
   [ORDER_STATUSES.CONFIRMED]: 'Confirmed',
@@ -27,11 +39,13 @@ const tones: Record<OrderStatus, 'brand' | 'sale' | 'neutral'> = {
   [ORDER_STATUSES.CANCELLED]: 'sale',
 };
 
-export const OrderStatusBadge = ({ status }: OrderStatusBadgeProps) => (
+export const OrderStatusBadge = ({ status, locale = 'en' }: OrderStatusBadgeProps) => (
   <Badge
-    className={status === ORDER_STATUSES.COMPLETED ? 'bg-text-primary text-surface ring-0' : undefined}
+    className={locale === 'vi' && status === ORDER_STATUSES.SHIPPED
+      ? 'bg-brand-subtle text-brand-primary ring-0'
+      : locale === 'en' && status === ORDER_STATUSES.COMPLETED ? 'bg-text-primary text-surface ring-0' : undefined}
     tone={tones[status]}
   >
-    {labels[status]}
+    {(locale === 'vi' ? vietnameseLabels : englishLabels)[status]}
   </Badge>
 );

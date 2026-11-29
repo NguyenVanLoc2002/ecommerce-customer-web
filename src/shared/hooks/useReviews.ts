@@ -12,15 +12,32 @@ export const useProductReviews = (productId: string, enabled = true) =>
     enabled: Boolean(productId) && enabled,
   });
 
-export const useMyReviews = () => {
+export const useMyReviews = (page = 0, rating?: number) => {
   const user = useAuthStore((state) => state.user);
 
   return useQuery({
-    queryKey: queryKeys.reviews.mine,
-    queryFn: reviewService.getMyReviews,
+    queryKey: [...queryKeys.reviews.mine, 'list', page, rating],
+    queryFn: () => reviewService.getMyReviews(page, rating),
     enabled: Boolean(user),
   });
 };
+
+export const useMyRatingCounts = () => {
+  const user = useAuthStore((state) => state.user);
+
+  return useQuery({
+    queryKey: [...queryKeys.reviews.mine, 'rating-counts'],
+    queryFn: reviewService.getMyRatingCounts,
+    enabled: Boolean(user),
+  });
+};
+
+export const useReviewedItemIds = (orderId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...queryKeys.reviews.mine, 'order-items', orderId],
+    queryFn: () => reviewService.getReviewedItemIds(orderId),
+    enabled: enabled && Boolean(orderId),
+  });
 
 export const useCreateReview = () => {
   const queryClient = useQueryClient();

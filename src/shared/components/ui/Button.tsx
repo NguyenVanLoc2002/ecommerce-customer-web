@@ -1,9 +1,8 @@
 import type { ButtonHTMLAttributes, PropsWithChildren } from 'react';
 import { LoaderCircle } from 'lucide-react';
 
-import { buttonStyles } from '@/shared/components/ui/buttonStyles';
+import { buttonStyles, type ButtonVariant } from '@/shared/components/ui/buttonStyles';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 type ButtonProps = PropsWithChildren<

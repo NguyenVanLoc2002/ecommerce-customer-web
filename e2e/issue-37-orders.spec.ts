@@ -114,7 +114,15 @@ test('order lifecycle and review screens render at desktop and mobile widths', a
     }]);
     if (path === '/orders/' + orderId) data = order;
     if (path === '/orders/' + orderId + '/returns') data = { eligibleItems: [], requests: [] };
-    if (path === '/reviews/my') data = paged([review]);
+    if (path === '/reviews/my/rating-counts') data = [{ rating: 5, count: 1 }];
+    if (path === '/reviews/my') {
+      const rating = new URL(route.request().url()).searchParams.get('rating');
+      data = paged(rating === null || rating === '5' ? [review] : []);
+    }
+    if (path === '/reviews/my/order-items') {
+      expect(new URL(route.request().url()).searchParams.get('orderId')).toBe(orderId);
+      data = reviewRequests ? ['item-review'] : [];
+    }
     if (path === '/reviews' && route.request().method() === 'POST') {
       reviewRequests += 1;
       expect(route.request().postDataJSON()).toEqual({ orderItemId: 'item-review', rating: 5, comment: review.comment });
@@ -126,8 +134,19 @@ test('order lifecycle and review screens render at desktop and mobile widths', a
       shippingFee: 0, note: null, events: [{ id: 'event-37', status: 'IN_TRANSIT', location: 'Hà Nội', description: 'Đã bàn giao', eventTime: order.createdAt }],
       createdAt: order.createdAt, updatedAt: order.updatedAt,
     };
-    if (path === '/invoices/order/' + orderId) data = { ...order, invoiceCode: 'INV-37', status: 'PAID', issuedAt: order.createdAt, discountAmount: 0 };
-    if (path === '/payments/order/' + orderId) return route.fulfill({ status: 404, json: { success: false, code: 'PAYMENT_NOT_FOUND' } });
+    if (path === '/invoices/order/' + orderId) data = {
+      ...order, orderId, invoiceCode: 'INV-37', status: 'PAID', issuedAt: order.createdAt, paidAt: order.updatedAt,
+      billingReceiverName: order.shippingReceiverName, billingPhoneNumber: order.shippingPhoneNumber,
+      billingStreetAddress: order.shippingStreetAddress, billingWard: order.shippingWard,
+      billingCity: order.shippingCity, discountAmount: 0,
+    };
+    if (path === '/payments/order/' + orderId) data = {
+      id: 'payment-37', orderId, orderCode: order.orderCode, paymentCode: 'PAY-37',
+      method: 'ONLINE', status: 'PAID', amount: order.totalAmount, paidAt: order.updatedAt, createdAt: order.createdAt,
+      transactions: [{ id: 'trans-37', transactionCode: 'TXN-37', status: 'PAID', amount: order.totalAmount,
+        method: 'ONLINE', provider: 'MOMO', providerTxnId: null, referenceType: 'ORDER', referenceId: orderId,
+        note: null, createdAt: order.updatedAt }],
+    };
     return route.fulfill({ json: apiEnvelope(data ?? paged([])) });
   });
   const screens = [
@@ -150,12 +169,30 @@ test('order lifecycle and review screens render at desktop and mobile widths', a
         await expect(products.getByText('Quần dài xếp ly')).toBeVisible();
         await expect(page.getByRole('link', { name: 'Xem thêm 1 dòng sản phẩm' })).toHaveAttribute('href', '/orders/' + orderId);
       }
-      if (screen === 'detail') await expect(page.getByText('Đang tải giao dịch…')).toHaveCount(0);
+      if (screen === 'detail') await expect(page.getByText('TXN-37', { exact: true })).toBeVisible();
+      if (screen === 'tracking') {
+        await expect(page.getByRole('heading', { name: 'Sản phẩm trong đơn (1)' })).toBeVisible();
+        await expect(page.getByText('10 Sample Street', { exact: false })).toBeVisible();
+      }
+      if (screen === 'invoice') {
+        const print = page.getByRole('button', { name: 'In hóa đơn' });
+        await expect(print).toBeEnabled();
+        await page.emulateMedia({ media: 'print' });
+        await expect(page.getByRole('heading', { name: 'Hóa đơn INV-37' })).toBeVisible();
+        await expect(page.getByText('Tổng thanh toán', { exact: true })).toBeVisible();
+        await expect(print).toBeHidden();
+        await page.emulateMedia({ media: 'screen' });
+      }
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: test.info().outputPath(screen + '-' + device + '.png'), fullPage: true });
     }
   }
+
+  await page.getByRole('button', { name: '4 sao (0)' }).click();
+  await expect(page.getByText('Chưa có đánh giá ở mức sao này', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '5 sao (1)' }).click();
+  await expect(page.getByText(review.comment, { exact: true })).toBeVisible();
 
   await page.goto('/orders/' + orderId + '/review', { waitUntil: 'domcontentloaded' });
   const submit = page.getByRole('button', { name: 'Gửi đánh giá' });
@@ -176,8 +213,50 @@ test('order lifecycle and review screens render at desktop and mobile widths', a
   await page.route('**/api/v1/invoices/order/*', (route) =>
     route.fulfill({ status: 404, json: { success: false, code: 'INVOICE_NOT_FOUND' } }));
   await page.goto('/orders/' + orderId + '/invoice', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByText('Invoice not issued yet')).toBeVisible();
+  await expect(page.getByText('Hóa đơn chưa được phát hành')).toBeVisible();
   await expect(page.getByRole('button', { name: 'In hóa đơn' })).toBeDisabled();
+});
+
+test('applies server filters before pagination and preserves them on the next page', async ({ page }) => {
+  await installAuthenticatedSession(page);
+  const requests: URL[] = [];
+  await page.route('**/api/v1/orders', (route) => route.fulfill({ json: apiEnvelope({
+    ...paged([order]), totalItems: 21, totalPages: 2, hasNext: true,
+  }) }));
+  await page.route('**/api/v1/orders?*', (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url);
+    const isNextPage = url.searchParams.get('page') === '1';
+    return route.fulfill({ json: apiEnvelope({
+      ...paged([{ ...order, orderCode: isNextPage ? 'FS-37002' : order.orderCode }]),
+      page: isNextPage ? 1 : 0, totalItems: 21, totalPages: 2, hasNext: !isNextPage, hasPrevious: isNextPage,
+    }) });
+  });
+
+  await page.goto('/orders', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Đã giao thành công' }).click();
+  await page.getByRole('searchbox', { name: 'Tìm theo mã đơn hoặc tên sản phẩm' }).fill('  Áo sơ mi  ');
+  await page.getByLabel('Từ ngày').fill('2026-11-01');
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  await expect(page.getByText('Trang 1 / 2', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Trang tiếp' }).click();
+  await expect(page.getByRole('heading', { name: '#FS-37002' })).toBeVisible();
+  await expect(page.getByText('Trang 2 / 2', { exact: true })).toBeVisible();
+  const nextRequest = requests.at(-1)?.searchParams;
+  expect(nextRequest?.get('page')).toBe('1');
+  expect(nextRequest?.get('statuses')).toBe('DELIVERED,COMPLETED');
+  expect(nextRequest?.get('keyword')).toBe('Áo sơ mi');
+  expect(nextRequest?.get('createdFrom')).toBe('2026-11-01');
+});
+
+test('disables already reviewed order items using the order-specific lookup', async ({ page }) => {
+  await installAuthenticatedSession(page);
+  await page.route('**/api/v1/orders/' + orderId, (route) => route.fulfill({ json: apiEnvelope(order) }));
+  await page.route('**/api/v1/reviews/my/order-items?*', (route) => route.fulfill({ json: apiEnvelope(['item-review']) }));
+
+  await page.goto('/orders/' + orderId + '/review', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Review already submitted.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gửi đánh giá' })).toHaveCount(0);
 });
 
 for (const cancellationSucceeds of [true, false]) {

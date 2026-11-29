@@ -519,9 +519,12 @@ See the [Backend checkout confirmation and replay guide](https://github.com/Nguy
 - Before starting, resuming, or retrying online payment, verify that the order remains `AWAITING_PAYMENT` and is an `ONLINE` order. Do not initiate/capture payment for a `CANCELLED` order.
 
 ### `GET /orders`
-- Access: authenticated
-- Filters:
-  - `status`
+- Access: authenticated. Results are scoped to the current customer before pagination.
+- Optional filters:
+  - `status`: legacy single status.
+  - `statuses`: comma-separated set of up to eight statuses. Intersects with `status` if both are supplied.
+  - `createdFrom`: inclusive date in the stored order timestamp calendar, `YYYY-MM-DD`.
+  - `keyword`: up to 100 characters. Matches part of an order code or purchased product name snapshot, case-insensitively. SQL wildcard characters are treated as literals.
 - Pagination:
   - `page`, `size`, `sort`
   - controller default `size=20`
@@ -687,10 +690,20 @@ Review fields:
 
 ### `GET /reviews/my`
 - Access: `CUSTOMER`
+- Optional `rating` filter (integer 1–5), applied before pagination.
 - Pagination:
   - `page`, `size`, `sort`
   - controller default `size=20`
 - Response: `ApiResponse<PagedResponse<ReviewResponse>>`
+
+### `GET /reviews/my/rating-counts`
+- Access: `CUSTOMER`.
+- Returns an array of `{ rating, count }` for the current customer's non-deleted reviews, including pending reviews. Zero-count ratings are omitted.
+
+### `GET /reviews/my/order-items?orderId={id}`
+- Access: `CUSTOMER`.
+- Returns `ApiResponse<string[]>` with order item IDs the current customer has already reviewed in the given order, including reviews hidden by soft deletion. Other customers' orders and unknown orders both return an empty list.
+- The write endpoint still enforces ownership, completion and the one-review-per-item rule.
 
 ### `GET /reviews/product/{productId}`
 - Access: authenticated under current `SecurityConfig`; the controller has no method role restriction, but the filter chain does not whitelist this path. Older docs calling it public disagree with source.

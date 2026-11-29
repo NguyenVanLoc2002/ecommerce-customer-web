@@ -25,12 +25,13 @@ type AccountWorkspaceProps = PropsWithChildren<{
   description: string;
   breadcrumbParent?: { label: string; to: string };
   actions?: ReactNode;
+  overview?: ReactNode;
   sessionAction?: ReactNode;
   headingInPanel?: boolean;
 }>;
 
 export const AccountWorkspace = ({
-  actions, breadcrumbParent, children, description, headingInPanel, sessionAction, title,
+  actions, breadcrumbParent, children, description, headingInPanel, overview, sessionAction, title,
 }: AccountWorkspaceProps) => {
   const { pathname } = useLocation();
   const user = useAuthStore((state) => state.user);
@@ -99,7 +100,8 @@ export const AccountWorkspace = ({
         </aside>
         <section className={cn('min-w-0', headingInPanel && 'rounded-card border border-border bg-surface')}>
           <header className={cn(
-            'flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between',
+            overview ? 'space-y-5 rounded-feature bg-surface p-5 shadow-subtle md:p-8' :
+              'flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between',
             headingInPanel ? 'border-b border-border bg-surface-muted p-5 sm:p-8' : 'mb-6 lg:mb-8',
           )}>
             <div className="min-w-0">
@@ -107,6 +109,7 @@ export const AccountWorkspace = ({
               <p className="mt-2 max-w-prose text-sm leading-6 text-text-secondary">{description}</p>
             </div>
             {actions ? <div className="shrink-0">{actions}</div> : null}
+            {overview}
           </header>
           {children}
         </section>
