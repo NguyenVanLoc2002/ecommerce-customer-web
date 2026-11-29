@@ -129,7 +129,7 @@ test.describe('Mock payment purchase journey', () => {
         await group.locator('button[aria-pressed]:enabled').first().click();
       }
       await page.getByRole('button', { name: 'Thêm vào giỏ hàng', exact: true }).click();
-      await expect(page.getByRole('status').filter({ hasText: /^Đã thêm vào giỏ$/ })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Xem giỏ hàng', exact: true })).toBeVisible();
 
       const cartBeforeOrderResponse = await customerApi.get('cart');
       expect(cartBeforeOrderResponse.ok()).toBeTruthy();
