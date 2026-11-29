@@ -6,6 +6,7 @@ import { routePaths, routes } from '@/constants/routes';
 import { useCartItemCount } from '@/features/cart/hooks/useCart';
 import { catalogNavigation } from '@/shared/components/layout/catalogNavigation';
 import { Footer } from '@/shared/components/layout/Footer';
+import { cn } from '@/shared/utils/cn';
 
 import './checkoutLayout.css';
 
@@ -30,8 +31,8 @@ export const CheckoutLayout = () => {
   }, [pathname]);
 
   return (
-    <div className="checkout-shell flex min-h-screen flex-col bg-canvas">
-      <header className="checkout-header border-b border-border bg-canvas">
+    <div className={cn('checkout-shell flex min-h-screen flex-col bg-canvas', confirmation && 'checkout-shell--confirmation')}>
+      <header className={cn('checkout-header border-b border-border bg-canvas', mobile.stacked && 'checkout-header--stacked')}>
         <div className="checkout-header-mobile flex items-center justify-between gap-2 px-5 md:hidden">
           <div className="flex min-w-0 items-center gap-2">
             {confirmation ? <Link className="checkout-wordmark" to={routes.home}>FASHION<br />SHOP</Link> : <Link aria-label="Quay lại" className="-ml-2 grid size-11 shrink-0 place-items-center rounded-button hover:text-brand-primary" to={mobile.back}>

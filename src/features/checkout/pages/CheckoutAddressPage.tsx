@@ -105,7 +105,7 @@ const CheckoutAddressContent = () => {
           </div>
         }
         summary={cart && summaryTotals ? (
-          <CheckoutSummary count={cart.totalItems} title="Đơn hàng của bạn">
+          <CheckoutSummary count={cart.totalItems} title={<><span className="md:hidden">Tóm tắt đơn hàng</span><span className="hidden md:inline">Đơn hàng của bạn</span></>}>
             <CheckoutItems items={cart.items} />
             <CheckoutCost
               overrides={previewValueOverrides}

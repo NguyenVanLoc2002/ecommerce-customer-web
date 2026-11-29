@@ -120,6 +120,15 @@ export const CheckoutPaymentPage = () => {
   }
 
   const quoteIssue = carriersQuery.isError || carrierSelectionError || (carrierSelectionRequired && !selectedCarrierId);
+  const paymentNotice = (
+    <div className="checkout-info checkout-payment-notice">
+      <ShieldCheck aria-hidden="true" size={16} />
+      <div>
+        <p className="font-semibold text-text-primary">Xác nhận thanh toán</p>
+        <p>Chưa thu tiền ở bước này. Nếu chọn thanh toán trực tuyến, bạn sẽ xác nhận giao dịch trên cổng thanh toán sau khi tạo đơn.</p>
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -144,7 +153,7 @@ export const CheckoutPaymentPage = () => {
           </section>
         ) : null}
         summary={cart && summaryTotals ? (
-          <CheckoutSummary count={cart.totalItems} title="Tóm tắt thanh toán">
+          <CheckoutSummary count={cart.totalItems} title={<><span className="md:hidden">Tóm tắt thanh toán</span><span className="hidden md:inline">Đơn hàng của bạn</span></>}>
             <div className="checkout-payment-items"><CheckoutItems items={cart.items} /></div>
             <div className="mt-3">
               <CheckoutCost overrides={previewValueOverrides} pending={previewLoading} shippingLabel={orderPreview?.shippingServiceName} totals={summaryTotals} vatLabel={vatLabel} voucherCode={orderPreview?.voucherCode} />
@@ -162,16 +171,19 @@ export const CheckoutPaymentPage = () => {
             ) : null}
             {quoteIssue ? <Link className="checkout-link underline" to={routes.checkoutAddress}>Kiểm tra địa chỉ và vận chuyển</Link> : null}
             {!quoteIssue && previewError ? <Button className="mt-3" onClick={() => void previewQuery.refetch()} size="sm" variant="secondary">Tính lại tổng tiền</Button> : null}
-            <p className="checkout-info"><ShieldCheck size={16} aria-hidden="true" /> Chọn thanh toán trực tuyến để tiếp tục trên cổng thanh toán sau khi tạo đơn.</p>
+            {mobile ? paymentNotice : null}
           </CheckoutSummary>
         ) : null}
         actions={cart ? (
-          <div className="checkout-action-row">
-            <Button className="checkout-next" onClick={() => navigate(routes.checkoutVoucher)}>
-              Tiếp tục sang bước khuyến mãi <ArrowRight size={16} aria-hidden="true" />
-            </Button>
-            <Link className="checkout-link" to={routes.checkoutAddress}><ArrowLeft size={15} aria-hidden="true" /> Quay lại bước Địa chỉ</Link>
-          </div>
+          <>
+            {mobile ? null : paymentNotice}
+            <div className="checkout-action-row">
+              <Button className="checkout-next" onClick={() => navigate(routes.checkoutVoucher)}>
+                Tiếp tục sang bước khuyến mãi <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+              <Link className="checkout-link" to={routes.checkoutAddress}><ArrowLeft size={15} aria-hidden="true" /> Quay lại bước Địa chỉ</Link>
+            </div>
+          </>
         ) : null}
       >
         {cartQuery.isLoading ? <LoadingOverlay className="min-h-24" inline label="Đang tải giỏ hàng…" /> : null}

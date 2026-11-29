@@ -29,9 +29,13 @@ export const CheckoutCarrierSelector = ({
   const deliveryEstimateLabel = formatCheckoutDeliveryEstimate(deliveryEstimate);
 
   return (
-    <section className="space-y-3 md:mt-3">
+    <section className="checkout-carriers space-y-3">
       <div className="checkout-section-title">
-        <h2 className="checkout-section-heading"><Truck size={16} aria-hidden="true" className="md:hidden" /><span aria-hidden="true" className="hidden md:inline">2.</span> Phương thức vận chuyển</h2>
+        <h2 className="checkout-section-heading">
+          <Truck aria-hidden="true" className="md:hidden" size={16} />
+          <span className="md:hidden">Phương thức vận chuyển</span>
+          <span className="hidden md:inline">2. Đơn vị vận chuyển</span>
+        </h2>
         {options.length > 0 ? <span className="checkout-kicker hidden md:inline">Chọn một đơn vị</span> : null}
       </div>
       <p className="text-xs leading-relaxed text-text-secondary md:hidden">Cước vận chuyển được tính theo địa chỉ thực tế.</p>
@@ -65,6 +69,9 @@ export const CheckoutCarrierSelector = ({
             );
           })}
         </fieldset>
+      ) : null}
+      {options.length > 0 && !errorMessage ? (
+        <p className="checkout-info max-md:!hidden"><Truck aria-hidden="true" size={16} /> Mức cước được tính theo địa chỉ nhận hàng và báo giá của đơn vị đã chọn.</p>
       ) : null}
       {previewLoading ? <p className="text-xs text-text-secondary" role="status">Đang cập nhật phí vận chuyển…</p> : null}
       {selectionError || previewError ? (
