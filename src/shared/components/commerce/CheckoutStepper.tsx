@@ -1,53 +1,38 @@
-import { routes } from '@/constants/routes';
+import { Check } from 'lucide-react';
+
 import { cn } from '@/shared/utils/cn';
 
-type CheckoutStepKey = 'address' | 'payment' | 'voucher' | 'review' | 'confirmation';
+const labels = ['Địa chỉ', 'Thanh toán', 'Khuyến mãi', 'Xem lại'];
+const desktopLabels = ['Địa chỉ nhận hàng', 'Thanh toán', 'Khuyến mãi', 'Xem lại & xác nhận'];
+const addressLabels = ['Địa chỉ', 'Vận chuyển', 'Thanh toán', 'Xem lại'];
+const reviewLabels = ['Giỏ hàng', 'Địa chỉ', 'Giao nhận', 'Xác nhận'];
 
-type CheckoutStepperProps = {
-  currentStep: CheckoutStepKey;
-};
+type CheckoutStep = 'address' | 'payment' | 'voucher' | 'review';
+const stepIndex: Record<CheckoutStep, number> = { address: 0, payment: 1, voucher: 2, review: 3 };
 
-const steps: Array<{ key: CheckoutStepKey; label: string; route: string }> = [
-  { key: 'address', label: 'Địa chỉ', route: routes.checkoutAddress },
-  { key: 'payment', label: 'Thanh toán', route: routes.checkoutPayment },
-  { key: 'voucher', label: 'Khuyến mãi', route: routes.checkoutVoucher },
-  { key: 'review', label: 'Xem lại & xác nhận', route: routes.checkoutReview },
-];
-
-export const CheckoutStepper = ({ currentStep }: CheckoutStepperProps) => {
-  const currentIndex = Math.max(0, steps.findIndex((step) => step.key === currentStep));
+export const CheckoutStepper = ({ currentStep }: { currentStep: CheckoutStep }) => {
+  const current = stepIndex[currentStep];
+  const mobileLabels = currentStep === 'address' ? addressLabels : currentStep === 'review' ? reviewLabels : labels;
 
   return (
-    <nav aria-label="Các bước thanh toán" className="md:border-b md:border-border md:pb-5">
-      <ol className="mx-auto grid max-w-3xl grid-cols-4 gap-2 md:gap-6">
-        {steps.map((step, index) => {
-          const active = index === currentIndex;
-          const complete = index < currentIndex;
-
-          return (
-            <li aria-current={active ? 'step' : undefined} className="min-w-0 space-y-1.5" key={step.key}>
-              <div className="flex min-h-7 items-center gap-1 md:min-h-10 md:justify-center md:gap-2">
-                <span
-                  className={cn(
-                    'hidden size-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors md:inline-flex',
-                    active
-                      ? 'border-text-primary bg-text-primary text-surface'
-                      : complete
-                        ? 'border-brand-subtle bg-brand-subtle text-text-primary'
-                        : 'border-border bg-surface-soft text-outline',
-                  )}
-                >
-                  {complete ? '✓' : index + 1}
-                </span>
-                <span className={cn('flex min-w-0 items-baseline gap-1 text-[11px] leading-tight md:text-center md:text-xs md:leading-5', active || complete ? 'font-semibold text-text-primary' : 'text-text-secondary')}>
-                  <span aria-hidden="true" className="shrink-0 md:hidden">{index + 1}.</span>
-                  {step.label}
-                </span>
-              </div>
-              <div className={cn('h-1 rounded-full', complete || active ? 'bg-text-primary' : 'bg-border')} />
-            </li>
-          );
-        })}
+    <nav aria-label="Các bước thanh toán" className={`checkout-stepper checkout-stepper--${currentStep}`}>
+      {currentStep === 'payment' ? (
+        <p aria-hidden="true" className="checkout-payment-step-caption">
+          <strong>Bước 2 / 4 · Thanh toán</strong><span>Tiếp theo: Khuyến mãi</span>
+        </p>
+      ) : null}
+      <ol>
+        {desktopLabels.map((label, index) => (
+          <li aria-current={index === current ? 'step' : undefined} className={cn(index < current && 'is-complete')} key={label}>
+            <span aria-hidden="true" className="checkout-step-marker">{index < current ? <Check size={12} /> : index + 1}</span>
+            <span className="checkout-step-text">
+              {currentStep === 'payment' ? <small className="hidden md:block">Bước {index + 1}</small> : null}
+              <span className="hidden md:inline">{label}</span>
+              <span className="md:hidden">{currentStep === 'voucher' && index === 3 ? <span className="sr-only">{mobileLabels[index]}</span> : mobileLabels[index]}</span>
+              {currentStep === 'address' ? <small className="hidden md:block">{index === current ? 'Đang thực hiện' : 'Chưa bắt đầu'}</small> : null}
+            </span>
+          </li>
+        ))}
       </ol>
     </nav>
   );

@@ -1,3 +1,4 @@
+import { formatAddress } from '@/shared/utils/formatAddress';
 import type { AddressResponse } from '@/shared/types/address.types';
 import type { ApiAuthResponse, ApiAuthUserResponse, AuthResponse, AuthTokens, AuthUser } from '@/shared/types/auth.types';
 import type { Brand, BrandResponse, Category, CategoryResponse, ProductDetail, ProductDetailResponse, ProductImage, ProductListItemResponse, ProductSummary } from '@/shared/types/catalog.types';
@@ -293,18 +294,18 @@ const toOrderItem = (item: OrderItemResponse): OrderItem => {
 
 const toOrderShippingAddress = (order: OrderResponse) => ({
   id: order.id,
-  receiverName: order.shippingReceiverName,
-  phoneNumber: order.shippingPhoneNumber,
-  streetAddress: order.shippingStreetAddress,
+  receiverName: order.receiverName ?? order.shippingReceiverName ?? '',
+  phoneNumber: order.receiverPhone ?? order.shippingPhoneNumber ?? '',
+  streetAddress: order.shippingStreet ?? order.shippingStreetAddress ?? '',
   ward: order.shippingWard,
-  district: order.shippingDistrict,
+  district: order.shippingDistrict ?? '',
   city: order.shippingCity,
   postalCode: order.shippingPostalCode ?? '',
   addressType: 'SHIPPING' as const,
   isDefault: false,
   label: '',
-  fullAddress: buildFullAddress({
-    streetAddress: order.shippingStreetAddress,
+  fullAddress: formatAddress({
+    streetAddress: order.shippingStreet ?? order.shippingStreetAddress ?? '',
     ward: order.shippingWard,
     district: order.shippingDistrict,
     city: order.shippingCity,
@@ -327,6 +328,7 @@ export const toCommerceOrder = (
     carrierCode: order.carrierCode ?? undefined,
     carrierName: order.carrierName ?? undefined,
     carrierProviderType: order.carrierProviderType ?? undefined,
+    deliveryEstimate: order.deliveryEstimate,
     paymentMethod: (order.paymentMethod ?? 'COD') as PaymentMethod,
     paymentStatus: order.paymentStatus ?? undefined,
     customerNote: order.customerNote ?? '',

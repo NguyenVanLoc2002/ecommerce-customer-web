@@ -446,7 +446,7 @@ Create order request:
 - `carrierId` optional; backend resolves the selected carrier and calculates shipping
 - `paymentMethod` optional
 - `customerNote` optional, max `500`
-- `voucherCode` optional
+- `voucherCode` optional. Use the code issued by Admin, up to 100 characters. Checkout trims outer whitespace and validates against the active cart through order preview.
 
 Order list item fields:
 - `id`, `orderCode`, `status`, `paymentMethod`, `paymentStatus`

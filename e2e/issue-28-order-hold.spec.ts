@@ -177,6 +177,9 @@ test('MoMo return and PayPal cancel keep a late payment out of fulfillment', asy
 
 test('cancelled paid order detail shows both statuses and keeps transaction history visible', async ({ page }) => {
   await installOrderAndPayment(page, 'PAID');
+  await page.route('**/api/v1/orders/' + orderId + '/returns', (route) =>
+    route.fulfill({ json: apiEnvelope({ eligibleItems: [], requests: [] }) }),
+  );
   await page.goto(`/orders/${orderId}`);
 
   await expect(page.getByText(/Order payment status: PAID/i)).toBeVisible();
@@ -228,10 +231,10 @@ test('COD confirmation explains the Admin hold without claiming fulfillment conf
   }, confirmationOrder);
 
   await page.goto('/checkout/confirmation');
-  await expect(page.getByRole('heading', { name: 'Order placed, awaiting confirmation.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Đơn hàng đã được tạo thành công' })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText(/lên đến 24 giờ/i)).toBeVisible();
   await expect(page.getByText(/chưa bắt đầu xử lý giao hàng/i)).toBeVisible();
-  await expect(page.getByRole('button', { name: /Pay with MoMo/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Mở cổng thanh toán/i })).toHaveCount(0);
 
   await takeEvidence(page, 'checkout-confirmation-desktop.png', 1280);
   await takeEvidence(page, 'checkout-confirmation-mobile.png', 390);

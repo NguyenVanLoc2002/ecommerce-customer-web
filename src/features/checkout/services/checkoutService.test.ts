@@ -38,9 +38,10 @@ const orderResponse: OrderResponse = {
   carrierCode: 'EXPRESS',
   carrierName: 'Express',
   carrierProviderType: 'AHAMOVE',
-  shippingReceiverName: 'Customer',
-  shippingPhoneNumber: '0900000000',
-  shippingStreetAddress: '1 Main Street',
+  receiverName: 'Customer',
+  receiverPhone: '0900000000',
+  shippingStreet: '1 Main Street',
+  deliveryEstimate: { serviceCode: 'EXPRESS', source: 'CONFIGURED_SLA', basis: 'CARRIER_HANDOVER', minBusinessDays: 2, maxBusinessDays: 3 },
   shippingWard: 'Ward 1',
   shippingDistrict: 'District 1',
   shippingCity: 'Ho Chi Minh City',
@@ -99,7 +100,12 @@ describe('checkoutService', () => {
     };
     apiClientMock.post.mockResolvedValue(orderResponse);
 
-    await expect(checkoutService.placeOrder(payload, 'checkout-attempt-1')).resolves.toMatchObject({ id: 'order-1', grandTotal: 330000 });
+    await expect(checkoutService.placeOrder(payload, 'checkout-attempt-1')).resolves.toMatchObject({
+      id: 'order-1',
+      grandTotal: 330000,
+      deliveryEstimate: { serviceCode: 'EXPRESS', source: 'CONFIGURED_SLA', basis: 'CARRIER_HANDOVER', minBusinessDays: 2, maxBusinessDays: 3 },
+      shippingAddress: { receiverName: 'Customer', phoneNumber: '0900000000', streetAddress: '1 Main Street' },
+    });
     expect(apiClientMock.post).toHaveBeenCalledWith('/orders', payload, {
       headers: { 'Idempotency-Key': 'checkout-attempt-1' },
     });
