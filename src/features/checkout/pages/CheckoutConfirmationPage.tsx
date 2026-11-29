@@ -181,7 +181,11 @@ export const CheckoutConfirmationPage = () => {
           {!verificationFailed && !checkingStatus && (holdMessage || cancelledPaidMessage) ? (
             <div className="checkout-info text-left">
               <Info aria-hidden="true" size={16} />
-              <div><p className="mb-1 font-semibold text-text-primary">{requiresOnlinePayment ? `Quy trình xác nhận giao dịch ${providerLabel}` : 'Trạng thái đơn hàng'}</p><p>{cancelledPaidMessage ?? holdMessage}</p></div>
+              <div className="space-y-2">
+                <p className="font-semibold text-text-primary">{requiresOnlinePayment ? `Quy trình xác nhận giao dịch ${providerLabel}` : 'Trạng thái đơn hàng'}</p>
+                {requiresOnlinePayment ? <p>Mở cổng thanh toán để hoàn tất giao dịch. Trạng thái thanh toán sẽ được cập nhật khi hệ thống nhận kết quả.</p> : null}
+                <p>{cancelledPaidMessage ?? holdMessage}</p>
+              </div>
             </div>
           ) : null}
           <div className="checkout-confirmation-actions">

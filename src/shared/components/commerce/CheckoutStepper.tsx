@@ -28,7 +28,7 @@ export const CheckoutStepper = ({ currentStep }: { currentStep: CheckoutStep }) 
             <span className="checkout-step-text">
               {currentStep === 'payment' ? <small className="hidden md:block">Bước {index + 1}</small> : null}
               <span className="hidden md:inline">{label}</span>
-              <span className="md:hidden">{currentStep === 'voucher' && index === 3 ? <span className="sr-only">{mobileLabels[index]}</span> : mobileLabels[index]}</span>
+              <span className="md:hidden">{mobileLabels[index]}</span>
               {currentStep === 'address' ? <small className="hidden md:block">{index === current ? 'Đang thực hiện' : 'Chưa bắt đầu'}</small> : null}
             </span>
           </li>

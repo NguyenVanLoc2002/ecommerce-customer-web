@@ -167,7 +167,7 @@ test.describe('Mock payment purchase journey', () => {
         expect(carrierPreview.shippingFee).toBeGreaterThanOrEqual(0);
         expect(carrierPreview.totalAmount).toBeGreaterThan(0);
       } else {
-        await expect(page.getByRole('heading', { name: 'Phương thức vận chuyển' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /Phương thức vận chuyển|Đơn vị vận chuyển/i })).toBeVisible();
       }
 
       await page.getByRole('button', { name: /Tiếp tục sang bước thanh toán/i }).click();

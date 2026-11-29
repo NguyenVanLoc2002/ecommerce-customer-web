@@ -92,6 +92,14 @@ for (const device of [
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(device.width);
       await expect(page.locator('main h1')).toHaveCount(1);
     };
+    const checkStickySummary = async () => {
+      if (device.name !== 'Desktop') return;
+
+      await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+      const top = (selector: string) => page.locator(selector).evaluate((element) => Math.round(element.getBoundingClientRect().top));
+      await expect.poll(() => top('.checkout-header')).toBe(0);
+      await expect.poll(() => top('.checkout-aside')).toBe(96);
+    };
 
     await page.goto('/checkout/address?selectedAddressId=address-1');
     await expect(page.getByRole('button', { name: /Nhà riêng/ })).toHaveAttribute('aria-pressed', 'true');
@@ -126,6 +134,7 @@ for (const device of [
     }
     await page.getByLabel(/Ghi chú đơn hàng/).fill('Gọi trước khi giao');
     await checkWidth();
+    await checkStickySummary();
     await page.getByRole('button', { name: /Tiếp tục sang bước khuyến mãi/ }).click();
 
     const voucher = page.getByLabel('Nhập mã ưu đãi');
@@ -142,6 +151,9 @@ for (const device of [
       await page.setViewportSize({ width, height: device.height });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await expect(page.getByRole('button', { name: 'Áp dụng', exact: true })).toBeInViewport();
+      if (width < 768) {
+        await expect(page.getByRole('navigation', { name: 'Các bước thanh toán' }).getByText('Xem lại', { exact: true })).toBeVisible();
+      }
     }
     await page.setViewportSize({ width: device.width, height: device.height });
     await checkWidth();
@@ -151,6 +163,14 @@ for (const device of [
     await checkWidth();
     const place = page.getByRole('button', { name: /^Đặt hàng/ });
     await expect(place).toHaveText(/1\.325\.000/);
+    if (!device.online) {
+      const firstStep = page.getByRole('navigation', { name: 'Các bước thanh toán' }).getByText('Địa chỉ nhận hàng', { exact: true });
+      await expect.poll(() => firstStep.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      })).toBe(true);
+    }
+    await checkStickySummary();
     await place.click();
     await expect(page.getByText('Thông tin giá hoặc ưu đãi đã thay đổi')).toBeVisible();
     await expect(place).toHaveText(/1\.335\.000/);

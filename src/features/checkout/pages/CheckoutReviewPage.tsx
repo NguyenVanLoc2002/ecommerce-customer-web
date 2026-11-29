@@ -37,7 +37,7 @@ import { PAYMENT_METHODS } from '@/shared/types/enums';
 import { PAYMENT_PROVIDERS } from '@/shared/types/payment.types';
 
 const editLinkClassName =
-  'text-xs font-medium text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-text-primary';
+  'checkout-review-edit text-xs font-medium text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-text-primary';
 const ORDER_STATUS_UNKNOWN_MESSAGE =
   'The order may still be processing. Please check the order status again or try again later.';
 
@@ -301,7 +301,7 @@ export const CheckoutReviewPage = () => {
               <h2 className="checkout-section-heading"><MapPin size={16} aria-hidden="true" /><span className="hidden md:inline">1.</span> Thông tin giao hàng</h2>
               <Link className={editLinkClassName} to={routes.checkoutAddress}>Chỉnh sửa</Link>
             </div>
-            <div className="mt-3 space-y-1 text-xs leading-relaxed md:pl-6">
+            <div className="checkout-review-detail mt-3 space-y-1 text-xs leading-relaxed">
               <p><strong>{address.receiverName}</strong> <span className="text-text-secondary">· {address.phoneNumber}</span></p>
               <p className="text-text-secondary">{formatAddress(address)}</p>
             </div>
@@ -313,7 +313,7 @@ export const CheckoutReviewPage = () => {
               <h2 className="checkout-section-heading"><Truck aria-hidden="true" size={16} /><span className="hidden md:inline">2.</span> Vận chuyển &amp; giao nhận</h2>
               <Link className={editLinkClassName} to={routes.checkoutAddress}>Thay đổi</Link>
             </div>
-            <div className="checkout-info mt-3 justify-between">
+            <div className="checkout-info checkout-review-detail mt-3 justify-between">
               <div>
                 <p className="font-semibold text-text-primary">{orderPreview?.carrierName ?? selectedCarrier?.name ?? (carriersQuery.isLoading ? 'Đang tải đơn vị vận chuyển…' : 'Chưa có đơn vị vận chuyển')}</p>
                 {deliveryEstimateLabel ? <p>{deliveryEstimateLabel}</p> : null}
@@ -335,7 +335,7 @@ export const CheckoutReviewPage = () => {
             <h2 className="checkout-section-heading"><CreditCard aria-hidden="true" size={16} /><span className="hidden md:inline">3.</span> Phương thức thanh toán</h2>
             <Link className={editLinkClassName} to={routes.checkoutPayment}>Thay đổi</Link>
           </div>
-          <div className="checkout-info mt-3">
+          <div className="checkout-info checkout-review-detail mt-3">
             <div>
               <p className="font-semibold text-text-primary">{paymentMethod === PAYMENT_METHODS.ONLINE ? getPaymentProviderLabel(paymentProvider) : 'Thanh toán khi nhận hàng (COD)'}</p>
               {customerNote.trim() ? <p className="mt-1 break-words">Ghi chú: {customerNote}</p> : null}
@@ -345,8 +345,14 @@ export const CheckoutReviewPage = () => {
         {cart ? (
           <section className="checkout-panel checkout-review-items">
             <div className="checkout-section-title">
-              <h2 className="checkout-section-heading"><Package aria-hidden="true" size={16} /><span className="hidden md:inline">4.</span> Kiện hàng ({cart.totalItems} sản phẩm)</h2>
-              <Link className={editLinkClassName} to={routes.cart}>Chỉnh sửa giỏ hàng</Link>
+              <h2 className="checkout-section-heading">
+                <Package aria-hidden="true" size={16} />
+                <span className="md:hidden">Kiện hàng ({cart.totalItems} sản phẩm)</span>
+                <span className="hidden md:inline">4. Sản phẩm trong kiện hàng ({cart.totalItems})</span>
+              </h2>
+              <Link aria-label="Chỉnh sửa giỏ hàng" className={editLinkClassName} to={routes.cart}>
+                Chỉnh sửa<span className="hidden md:inline">&nbsp;giỏ hàng</span>
+              </Link>
             </div>
             <div className="mt-3"><CheckoutItems items={cart.items} /></div>
           </section>
