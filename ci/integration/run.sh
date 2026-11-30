@@ -135,6 +135,7 @@ PY
 
 lifecycle() (
   local redis
+  rm -f -- "$backend_report" || exit 1
   redis=$(timeout 10s "${compose[@]}" port redis 6379) || exit 1
   export SPRING_DATA_REDIS_HOST=127.0.0.1 SPRING_DATA_REDIS_PORT="${redis##*:}" SPRING_DATA_REDIS_DATABASE=1
   maven 7m clean test -Dapi.version=1.44 -Dtest=MockPaymentCommerceLifecycleIntegrationTest
@@ -252,7 +253,7 @@ else
 fi
 
 api_ready=0
-if step backend-package 'bash ./mvnw -B -ntp -DskipTests package' maven 5m -DskipTests package; then
+if step backend-package 'bash ./mvnw -B -ntp clean package -DskipTests' maven 5m clean package -DskipTests; then
   if (( stack_ready )); then
     if step api-loopback 'verify port 8080 is free' port_available 8080 &&
        step api-start 'java -jar Backend candidate (dev profile, Mock enabled)' start_backend &&

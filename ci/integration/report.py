@@ -12,6 +12,7 @@ REPOSITORIES = {
     "admin": "NguyenVanLoc2002/ecommerce-admin-web",
 }
 BACKEND_SUITE = "com.locnguyen.ecommerce.integration.MockPaymentCommerceLifecycleIntegrationTest"
+BACKEND_TEST = "mockPaymentCommerceLifecycle_reservesStockMarksPaymentPaidProcessesOrderAndShowsCustomerHistory"
 OPTIONAL_BENCHMARKS = {"benchmarkCartAndOrderPreview", "benchmarkSharedDataset"}
 ADMIN_SPEC = "src/features/auth/__tests__/login.api.test.ts"
 CUSTOMER_SPEC = "e2e/mock-payment-purchase.spec.ts"
@@ -61,6 +62,8 @@ def backend_counts(raw):
             statuses.append("failed")
         else:
             statuses.append("passed")
+    if not any(case.get("name") == BACKEND_TEST for case in cases):
+        raise ValueError("Missing Backend Mock payment lifecycle case")
     return statuses
 
 
