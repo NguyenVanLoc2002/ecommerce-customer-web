@@ -81,7 +81,7 @@ def customer_counts(raw):
             yield from specs(suite.get("suites", []))
 
     selected = list(specs(report["suites"]))
-    if (len(selected) != 1 or selected[0]["file"] != CUSTOMER_SPEC
+    if (len(selected) != 1 or selected[0]["file"] != Path(CUSTOMER_SPEC).name
             or selected[0]["title"] != CUSTOMER_TEST or len(selected[0]["tests"]) != 1):
         raise ValueError("Expected one live Mock purchase case")
     test = selected[0]["tests"][0]

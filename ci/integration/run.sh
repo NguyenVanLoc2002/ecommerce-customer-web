@@ -123,15 +123,22 @@ suite_report() {
   python3 "$scripts/report.py" suite "$output" "$@"
 }
 
-ports_available() {
-  python3 - <<'PY'
+port_available() {
+  python3 - "$1" <<'PY'
 from socket import AF_INET, SOCK_STREAM, SOL_SOCKET, SO_REUSEADDR, socket
-with socket(AF_INET, SOCK_STREAM) as api, socket(AF_INET, SOCK_STREAM) as browser:
-    for listener, port in ((api, 8080), (browser, 4173)):
-        listener.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", port))
+import sys
+with socket(AF_INET, SOCK_STREAM) as listener:
+    listener.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", int(sys.argv[1])))
 PY
 }
+
+lifecycle() (
+  local redis
+  redis=$(timeout 10s "${compose[@]}" port redis 6379) || exit 1
+  export SPRING_DATA_REDIS_HOST=127.0.0.1 SPRING_DATA_REDIS_PORT="${redis##*:}" SPRING_DATA_REDIS_DATABASE=1
+  maven 7m clean test -Dapi.version=1.44 -Dtest=MockPaymentCommerceLifecycleIntegrationTest
+)
 
 start_backend() {
   local db redis jar
@@ -145,7 +152,7 @@ start_backend() {
     export SPRING_PROFILES_ACTIVE=dev SERVER_ADDRESS=127.0.0.1 SERVER_PORT=8080
     export SPRING_DATASOURCE_URL="jdbc:mariadb://$db/integration"
     export SPRING_DATASOURCE_USERNAME=integration SPRING_DATASOURCE_PASSWORD="$INTEGRATION_DB_PASSWORD"
-    export SPRING_DATA_REDIS_HOST=127.0.0.1 SPRING_DATA_REDIS_PORT="${redis##*:}" SPRING_CACHE_TYPE=redis
+    export SPRING_DATA_REDIS_HOST=127.0.0.1 SPRING_DATA_REDIS_PORT="${redis##*:}" SPRING_DATA_REDIS_DATABASE=0 SPRING_CACHE_TYPE=redis
     export SPRING_FLYWAY_ENABLED=true SPRING_FLYWAY_VALIDATE_ON_MIGRATE=true SPRING_JPA_HIBERNATE_DDL_AUTO=validate
     export APP_JWT_SECRET APP_AUTH_REFRESH_COOKIE_SECURE=false
     export APP_CORS_ALLOWED_ORIGINS=http://127.0.0.1:4173
@@ -207,14 +214,24 @@ export INTEGRATION_PLAYWRIGHT_REPORT="$customer_report"
 export INTEGRATION_PLAYWRIGHT_OUTPUT="$private/browser"
 export E2E_API_BASE_URL=http://127.0.0.1:8080/api/v1 E2E_BASE_URL=http://127.0.0.1:4173
 
-docker_ready=0
+stack_ready=0
 if step docker 'docker info' timeout 15s docker info; then
-  docker_ready=1
-  step backend-lifecycle 'bash ./mvnw -B -ntp clean test -Dapi.version=1.44 -Dtest=MockPaymentCommerceLifecycleIntegrationTest' \
-    maven 7m clean test -Dapi.version=1.44 -Dtest=MockPaymentCommerceLifecycleIntegrationTest
+  INTEGRATION_DB_PASSWORD=$(openssl rand -hex 24) || exit 1
+  export INTEGRATION_DB_PASSWORD
+  compose_started=1
+  if step provision 'docker compose up --detach --wait --wait-timeout 90' \
+      timeout --kill-after=10s 150s "${compose[@]}" up --detach --wait --wait-timeout 90; then
+    stack_ready=1
+  fi
+else
+  skip provision 'docker compose up --detach --wait' 'Docker unavailable'
+fi
+
+if (( stack_ready )); then
+  step backend-lifecycle 'Redis DB 1; bash ./mvnw -B -ntp clean test -Dapi.version=1.44 -Dtest=MockPaymentCommerceLifecycleIntegrationTest' lifecycle
   step backend-report 'validate the fresh Surefire lifecycle XML' suite_report backend "$backend_report"
 else
-  skip backend-lifecycle 'MockPaymentCommerceLifecycleIntegrationTest' 'Docker unavailable'
+  skip backend-lifecycle 'MockPaymentCommerceLifecycleIntegrationTest' 'Redis fixture unavailable'
   skip backend-report 'validate Surefire lifecycle XML' 'suite did not start'
 fi
 
@@ -235,23 +252,20 @@ else
 fi
 
 api_ready=0
-if (( docker_ready )); then
-  if step backend-package 'bash ./mvnw -B -ntp -DskipTests package' maven 5m -DskipTests package &&
-     step loopback 'verify ports 8080 and 4173 are free' ports_available; then
-    INTEGRATION_DB_PASSWORD=$(openssl rand -hex 24) || exit 1
-    export INTEGRATION_DB_PASSWORD
-    compose_started=1
-    if step provision 'docker compose up --detach --wait --wait-timeout 90' \
-        timeout --kill-after=10s 150s "${compose[@]}" up --detach --wait --wait-timeout 90 &&
+if step backend-package 'bash ./mvnw -B -ntp -DskipTests package' maven 5m -DskipTests package; then
+  if (( stack_ready )); then
+    if step api-loopback 'verify port 8080 is free' port_available 8080 &&
        step api-start 'java -jar Backend candidate (dev profile, Mock enabled)' start_backend &&
        step api-health 'GET /actuator/health (120s deadline)' health &&
        step flyway 'check successful migrations in flyway_schema_history' migrations &&
        step seed 'register synthetic users; seed SQL; GET published fixture product' seed; then
       api_ready=1
     fi
+  else
+    skip api-start 'start Backend candidate' 'DB or cache unavailable'
   fi
 else
-  skip backend-package 'bash ./mvnw -B -ntp -DskipTests package' 'Docker unavailable for API'
+  skip api-start 'start Backend candidate' 'Backend package failed'
 fi
 
 if (( api_ready && admin_ready )); then
@@ -263,12 +277,12 @@ else
   skip admin-auth 'Admin login.api.test.ts' 'Admin install or API fixtures unavailable'
   skip admin-report 'verify exactly nine passing Admin auth tests' 'suite did not start'
 fi
-if (( api_ready && customer_ready )); then
+if (( api_ready && customer_ready )) && step browser-loopback 'verify port 4173 is free' port_available 4173; then
   step customer-live 'npm run test:e2e -- --config ci/integration/playwright.config.ts' \
     in_repo "$customer" timeout --kill-after=10s 150s npm run test:e2e -- --config ci/integration/playwright.config.ts
   step customer-report 'verify exact live spec and no skipped tests' suite_report customer "$customer_report"
 else
-  skip customer-live 'Customer mock-payment-purchase.spec.ts' 'Chromium or API fixtures unavailable'
+  skip customer-live 'Customer mock-payment-purchase.spec.ts' 'Chromium, port 4173 or API fixtures unavailable'
   skip customer-report 'verify exact live spec and no skipped tests' 'suite did not start'
 fi
 exit "$failed"
