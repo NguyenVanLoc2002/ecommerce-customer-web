@@ -99,6 +99,20 @@ const createCustomerRequest = (accessToken: string) =>
 test.describe('Mock payment purchase journey', () => {
   test.skip(missingEnvironment.length > 0, `Set ${missingEnvironment.join(', ')} before running this live E2E suite.`);
 
+  test.afterEach(async ({ page }, info) => {
+    if (process.env.CUSTOMER_E2E_SUITE !== 'live' || info.status === info.expectedStatus) return;
+    const { origin, pathname } = new URL(page.url());
+    const storefront = new URL(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4173');
+    if (origin !== storefront.origin || !/^\/(cart|checkout(?:\/[a-z-]+)?|products\/[a-z0-9-]+|payment\/result)$/.test(pathname)) return;
+    const path = info.outputPath('masked-checkout.png');
+    await page.screenshot({
+      path,
+      timeout: 3_000,
+      mask: [page.locator('input, textarea, [contenteditable], iframe')],
+    });
+    await info.attach('masked-checkout', { path, contentType: 'image/png' });
+  });
+
   test('purchases a product with Mock payment and persists the paid order', async ({ page }) => {
     const apiBaseUrl = getApiBaseUrl();
     const unauthenticatedApi = await apiRequest.newContext({ baseURL: apiBaseUrl });
