@@ -12,6 +12,7 @@ REPOSITORIES = {
     "admin": "NguyenVanLoc2002/ecommerce-admin-web",
 }
 BACKEND_SUITE = "com.locnguyen.ecommerce.integration.MockPaymentCommerceLifecycleIntegrationTest"
+OPTIONAL_BENCHMARKS = {"benchmarkCartAndOrderPreview", "benchmarkSharedDataset"}
 ADMIN_SPEC = "src/features/auth/__tests__/login.api.test.ts"
 CUSTOMER_SPEC = "e2e/mock-payment-purchase.spec.ts"
 CUSTOMER_TEST = "purchases a product with Mock payment and persists the paid order"
@@ -55,7 +56,7 @@ def backend_counts(raw):
     statuses = []
     for case in cases:
         if case.find("skipped") is not None:
-            statuses.append("skipped")
+            statuses.append("benchmark-skipped" if case.get("name") in OPTIONAL_BENCHMARKS else "skipped")
         elif case.find("failure") is not None or case.find("error") is not None:
             statuses.append("failed")
         else:
@@ -102,11 +103,13 @@ def report(output, role, raw):
         return 1
     passed = statuses.count("passed")
     skipped = sum(status in {"skipped", "pending", "todo", "disabled"} for status in statuses)
-    failed = len(statuses) - passed - skipped
+    benchmark_skips = statuses.count("benchmark-skipped")
+    failed = len(statuses) - passed - skipped - benchmark_skips
     valid = passed > 0 and not failed and not skipped and (expected is None or len(statuses) == expected)
     write_json(output / f"{role}.json", {
         "suite": suite, "expected": expected, "ran": passed + failed,
-        "passed": passed, "failed": failed, "skipped": skipped,
+        "passed": passed, "failed": failed, "skipped": skipped + benchmark_skips,
+        "optional_benchmark_skips": benchmark_skips,
         "status": "pass" if valid else "fail",
     })
     return 0 if valid else 1

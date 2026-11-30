@@ -210,8 +210,8 @@ export E2E_API_BASE_URL=http://127.0.0.1:8080/api/v1 E2E_BASE_URL=http://127.0.0
 docker_ready=0
 if step docker 'docker info' timeout 15s docker info; then
   docker_ready=1
-  step backend-lifecycle 'bash ./mvnw -B -ntp clean test -Dtest=MockPaymentCommerceLifecycleIntegrationTest' \
-    maven 7m clean test -Dtest=MockPaymentCommerceLifecycleIntegrationTest
+  step backend-lifecycle 'bash ./mvnw -B -ntp clean test -Dapi.version=1.44 -Dtest=MockPaymentCommerceLifecycleIntegrationTest' \
+    maven 7m clean test -Dapi.version=1.44 -Dtest=MockPaymentCommerceLifecycleIntegrationTest
   step backend-report 'validate the fresh Surefire lifecycle XML' suite_report backend "$backend_report"
 else
   skip backend-lifecycle 'MockPaymentCommerceLifecycleIntegrationTest' 'Docker unavailable'
