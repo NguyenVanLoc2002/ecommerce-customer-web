@@ -160,7 +160,7 @@ start_backend() {
     export APP_PAYMENT_PAYPAL_ENABLED=false APP_PAYMENT_MOMO_ENABLED=false
     export APP_STORAGE_R2_ENABLED=false APP_EMAIL_SMTP_ENABLED=false APP_CARRIER_AHAMOVE_ENABLED=false
     APP_JWT_SECRET=$(openssl rand -hex 32) || exit 1
-    exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$jar"
+    exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Dspring.jpa.properties.hibernate.type.preferred_uuid_jdbc_type=CHAR -jar "$jar"
   ) > "$private/api.log" 2>&1 &
   api_pid=$!
 }
