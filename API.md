@@ -212,6 +212,13 @@ Rules:
   - send Bearer access token
   - on success, clear auth state and redirect the user to sign in again because the backend revokes refresh sessions
 
+### Email verification and device sessions
+
+- `POST /account/email-verification` sends a six-digit OTP to the authenticated customer's current email.
+- `POST /account/email-verification/confirm` takes `{ "otp": "123456" }`. After success, `GET /me` returns `emailVerified: true`. Both requests require CUSTOMER Bearer authentication.
+- `GET /auth/sessions` returns `id`, `userAgent`, `lastRefreshedAt`, `expiresAt` and `current`. Use credentials so the HttpOnly cookie can identify the current device.
+- `DELETE /auth/sessions/{sessionId}` revokes one other device. `DELETE /auth/sessions` revokes all other devices. Both require a matching active cookie and immediately block the revoked access and refresh tokens. Current-device logout uses the existing endpoint.
+- Older Backend versions may omit `emailVerified` and return 404 for the sessions route. Customer Web only shows the new controls when the corresponding contract is available.
 ## 7. Profile Endpoints
 
 ### `GET /me`
@@ -221,6 +228,7 @@ Rules:
   - `id`, `email`, `firstName`, `lastName`, `phoneNumber`
   - `status`, `roles`
   - `customerId`, `gender`, `birthDate`, `avatarUrl`, `loyaltyPoints`
+  - `emailVerified` when supported by the Backend
   - `createdAt`
 
 ### `PATCH /me`
@@ -343,6 +351,7 @@ List item fields used by frontend:
   - `status`, `featured`
   - `minPrice`, `maxPrice` (nullable/omitted when no eligible variants)
   - `brand`, `categories`, `variants`, `media`
+  - `returnPolicy` (may be omitted by older Backend versions)
   - `createdAt`, `updatedAt`
 
 ### `GET /products/slug/{slug}`
@@ -407,12 +416,37 @@ Cart item shape:
 
 ## 13. Order Endpoints
 
+### Return policy and replacement orders
+
+Backend contract confirmed against [backend PR #80](https://github.com/NguyenVanLoc2002/ecommerce-backend/pull/80).
+
+- Product detail exposes `returnPolicy`. Checkout preview exposes `returnPolicies[]` as `{ variantId, policy }` so restrictions can be shown before checkout. The values are `STANDARD`, `SEALED_ONLY`, `REVIEW_REQUIRED`, and `CUSTOMIZED_FINAL_SALE`. Product detail previews the strictest configured policy across the product and its non-deleted categories, with `REVIEW_REQUIRED` when none is configured. Omit the PDP preview when the field is absent. Return eligibility uses the policy snapshot captured when the order is placed.
+- Admin-created replacements may appear in order history. They use `paymentMethod: EXCHANGE` and `paymentStatus: NOT_REQUIRED`, with `replacementForOrderId` on order detail. Keep these values out of payment selection. The replacement has no Payment record, voucher redemption, or sales invoice.
+- Return notifications use `RETURN_UPDATED`. A return request leaves the original order and its delivery history intact.
+
+#### `POST /orders/{orderId}/returns`
+
+An authenticated customer can submit a request against an owned order after delivery. Send `Idempotency-Key` and a body with `reason`, `note`, and `items` containing `orderItemId` and `quantity`. Reasons are `DEFECTIVE`, `WRONG_ITEM`, `MISSING_ITEM`, `NOT_AS_DESCRIBED`, and `CHANGED_MIND`. For `CHANGED_MIND`, send `originalCondition` and, for sealed-only items, `unopened`. Eligibility uses the order-item snapshot.
+
+The submission window is 14 days from delivery. A delivered order without a timestamp enters `PENDING_DELIVERY_VERIFICATION`. The response is `ApiResponse<ReturnResponse>` with `id`, `orderId`, `status`, `reason`, `note`, `createdAt`, and `items`. A matching retry returns the existing request.
+
+Refund preparation and confirmation are Admin actions. Report the status of the linked refund separately from the return status.
+
+#### `GET /orders/{orderId}/returns`
+
+Authenticated owner. Returns `eligibleItems[]` with each item's server-calculated `availableQuantity`, `allowedReasons[]` and `unopenedRequiredForChangedMind`, plus `requests[]` with existing return summaries. The POST endpoint rechecks eligibility and claimable quantities.
+
+#### `GET /orders/{orderId}/returns/{returnId}`
+
+Authenticated owner. Returns the request, its chronological status timeline, reverse tracking and inspection details when recorded, linked refund status and amount, and exchanges with any replacement order ID.
+
+
 Create order request:
 - `shippingAddressId` required
 - `carrierId` optional; backend resolves the selected carrier and calculates shipping
 - `paymentMethod` optional
 - `customerNote` optional, max `500`
-- `voucherCode` optional
+- `voucherCode` optional. Use the code issued by Admin, up to 100 characters. Checkout trims outer whitespace and validates against the active cart through order preview.
 
 Order list item fields:
 - `id`, `orderCode`, `status`, `paymentMethod`, `paymentStatus`
@@ -440,10 +474,17 @@ Order item fields:
 - Fields: `id`, `code`, `name`, `providerType`, `logoUrl`, `description`
 - Lists active eligible carriers with registered providers and required configuration enabled. Does not expose secrets or quote fees.
 
+### Checkout confirmation
+
+Pass the opaque optional `confirmationToken` from the current `POST /orders/preview` in `POST /orders`. Backend recomputes the financial terms from current data. On `409 CHECKOUT_PRICE_CHANGED`, fetch Cart and Preview again and show the new breakdown or voucher error. Submit with a new `Idempotency-Key` only after the customer confirms again. Retry an uncertain submission with the exact original payload, token, and key. Preview does not reserve inventory, price, or voucher usage.
+
+See the [Backend checkout confirmation and replay guide](https://github.com/NguyenVanLoc2002/ecommerce-backend/blob/dev/docs/checkout-order-operations.md#checkout-confirmation-and-replay) for token rollout, financial revalidation, and idempotent replay.
+
 ### `POST /orders/preview`
 - Access: authenticated customer
 - Request: the create-order fields above; uses the current customer's active cart and validates address ownership.
 - Response: `ApiResponse<OrderPreviewResponse>` with `carrierId`, `carrierCode`, `carrierName`, `carrierProviderType`, `shippingServiceName`, `paymentMethod`, `subTotal`, `discountAmount`, `shippingFee`, `totalAmount`, `voucherCode`, `customerNote`.
+- When available, Preview returns an optional `deliveryEstimate`. The current carrier quote path omits it. Previously captured estimates can still appear on order detail. See the [Backend delivery estimate guide](https://github.com/NguyenVanLoc2002/ecommerce-backend/blob/dev/docs/checkout-order-operations.md#delivery-estimates).
 - Validates vouchers using actual cart product/category/brand context. Preview does not redeem the voucher or reserve stock.
 - Calculates shipping server-side. Omitted `carrierId` produces zero shipping fee. Total is subtotal minus discount plus shipping.
 - Creation revalidates/recalculates; preview is not a price or stock reservation. Do not send client-calculated price fields or add an idempotency header to preview.
@@ -469,14 +510,29 @@ Order item fields:
   - selected carrier and shipping quote are recalculated and snapshotted; absent carrier means zero shipping fee
   - total includes the persisted discount and shipping; never replace it with client arithmetic
 
+### Checkout hold expiry and late online payment
+- Online checkout holds stock for up to 30 minutes while the order awaits payment.
+- COD orders await Admin confirmation for up to 24 hours. Once the order is confirmed and fulfillment begins, the checkout hold window no longer describes the order lifecycle.
+- When an awaiting order expires, the Backend cancels it and releases its reservation. Customer Web must read current order and payment statuses; it must not calculate a countdown from `createdAt`.
+- A late successful online payment is recorded as `PAID`, while the expired order remains `CANCELLED`. Show that the money was received, the order will not enter fulfillment, and manual reconciliation/refund is required. Do not imply an automatic refund or give a refund timeline.
+- No customer endpoint returns an authoritative checkout `expiredAt`. Display the hold duration as policy copy only; do not render a deadline or countdown.
+- Before starting, resuming, or retrying online payment, verify that the order remains `AWAITING_PAYMENT` and is an `ONLINE` order. Do not initiate/capture payment for a `CANCELLED` order.
+
 ### `GET /orders`
-- Access: authenticated
-- Filters:
-  - `status`
+- Access: authenticated. Results are scoped to the current customer before pagination.
+- Optional filters:
+  - `status`: legacy single status.
+  - `statuses`: comma-separated set of up to eight statuses. Intersects with `status` if both are supplied.
+  - `createdFrom`: inclusive date in the stored order timestamp calendar, `YYYY-MM-DD`.
+  - `keyword`: up to 100 characters. Matches part of an order code or purchased product name snapshot, case-insensitively. SQL wildcard characters are treated as literals.
 - Pagination:
   - `page`, `size`, `sort`
   - controller default `size=20`
 - Response: `ApiResponse<PagedResponse<OrderListItemResponse>>`
+
+- `itemsPreview` contains up to three order item snapshots in stable creation order.
+- `remainingItemLines` counts omitted lines. `totalItems` continues to count all purchased units.
+
 
 ### `GET /orders/{id}`
 - Access: authenticated
@@ -634,10 +690,20 @@ Review fields:
 
 ### `GET /reviews/my`
 - Access: `CUSTOMER`
+- Optional `rating` filter (integer 1–5), applied before pagination.
 - Pagination:
   - `page`, `size`, `sort`
   - controller default `size=20`
 - Response: `ApiResponse<PagedResponse<ReviewResponse>>`
+
+### `GET /reviews/my/rating-counts`
+- Access: `CUSTOMER`.
+- Returns an array of `{ rating, count }` for the current customer's non-deleted reviews, including pending reviews. Zero-count ratings are omitted.
+
+### `GET /reviews/my/order-items?orderId={id}`
+- Access: `CUSTOMER`.
+- Returns `ApiResponse<string[]>` with order item IDs the current customer has already reviewed in the given order, including reviews hidden by soft deletion. Other customers' orders and unknown orders both return an empty list.
+- The write endpoint still enforces ownership, completion and the one-review-per-item rule.
 
 ### `GET /reviews/product/{productId}`
 - Access: authenticated under current `SecurityConfig`; the controller has no method role restriction, but the filter chain does not whitelist this path. Older docs calling it public disagree with source.
@@ -799,7 +865,7 @@ Lifecycle values verified from backend enums (keep distinct domains, not one sha
 | Field | Values |
 | --- | --- |
 | Order `status` | `PENDING`, `AWAITING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `COMPLETED`, `CANCELLED`, `REFUNDED` |
-| Order `paymentStatus` | `PENDING`, `PAID`, `PARTIALLY_REFUNDED`, `FAILED`, `REFUNDED`, `CANCELLED` |
+| Order `paymentStatus` | `PENDING`, `PAID`, `PARTIALLY_REFUNDED`, `FAILED`, `REFUNDED`, `CANCELLED`, `NOT_REQUIRED` |
 | Payment record `status` | `PENDING`, `INITIATED`, `PAID`, `FAILED`, `REFUNDED`, `PARTIALLY_REFUNDED`, `CANCELLED` |
 | Shipment `status` | `PENDING`, `PICKING`, `IN_TRANSIT`, `OUT_FOR_DELIVERY`, `DELIVERED`, `FAILED`, `RETURNED` |
 
@@ -817,6 +883,7 @@ Customer cancellation is limited to `PENDING`/`AWAITING_PAYMENT` by the current 
 - Do not client-side filter or re-sort backend keyword search results
 - Use `/products/slug/{slug}` for storefront slug lookup; do not scan paged `/products` responses.
 - Payment callback is not a customer UI endpoint
+- Payment `PAID` does not by itself prove that an order can enter fulfillment. Read both order and payment status, and treat `CANCELLED` + `PAID` as a manual reconciliation/refund case.
 - Customer Web sends `Idempotency-Key` only for `POST /orders` and `POST /payments/order/{orderId}/initiate`
 - Generate one UUID-like key per user action and keep the same key for same-action retry after timeout or `5xx`
 - Do not reuse an idempotency key for a different checkout payload, order, or payment-initiate payload
@@ -833,3 +900,26 @@ Customer cancellation is limited to `PENDING`/`AWAITING_PAYMENT` by the current 
 - Storefront product slugs resolve through `GET /products/slug/{slug}`.
 - Voucher validation alone is preview-only. Order preview calculates the cart-aware discount; order creation atomically redeems the voucher and persists discount and shipping totals.
 - Review creation requires the parent order to be `COMPLETED`, not merely delivered.
+
+### Size guide and assigned catalog badges
+
+- Both product-detail lookups may return `sizeGuide`. It contains `id`, `name` and `content` with `measurement` (`BODY` or `GARMENT`), ordered `columns`, ordered `rows`, and optional HTTPS `measurementImageUrl` and `notes`.
+- Each column uses `{ key, label, unit }` with unit `CM`, `IN` or `KG`. Each row uses `{ size, values }`, keyed by column key. A cell `{ min, max? }` is either a fixed value or an inclusive range. Absence of `sizeGuide` hides the action. This information is advisory. Cart and inventory continue using catalog variant IDs.
+- The server resolves active guides in order Product → Category + Brand → Brand → Category → Shop default. Within a category scope the lower configured assignment priority wins, followed by category sort order and slug.
+- Product detail may contain `badges` with up to two `{ code, label }` entries. Product list items may contain a single `badge` of the same shape. These are explicitly assigned and active. Price and inventory states come from their own contract. `featured` continues to control product discovery.
+- The product detail shipping note describes when the existing quote is calculated. The current checkout carrier quote provides `shippingFee` and omits the optional ETA. `estimatedDeliveryDate` belongs to shipment tracking. PDP omits an inclusive-VAT label because the catalog does not provide VAT applicability. The Cart and Order Preview contract below describes the optional storefront VAT summary.
+
+
+## Cart free shipping and VAT (#34)
+
+`GET /cart` may return `freeShipping` (`enabled`, `threshold`, `eligibleAmount`, `remainingAmount`, `qualified`, `currency`, `policyRevision`). Values are VND, based on merchandise before any checkout voucher. A disabled policy is omitted. `POST /vouchers/{code}/validate` may return the same object based on the validated merchandise amount after the submitted voucher. The Cart UI displays any voucher discount as an estimate and keeps the original server cart subtotal. `POST /orders/preview` returns the optional object for the checkout context and the authoritative quoted customer fee. Cart never requests a carrier quote or ETA.
+
+The Cart and Order Preview may also return `vatSummary` for merchandise as `INCLUDED_SINGLE_RATE` with `rateFraction` (including zero), `INCLUDED_MULTIPLE_RATES` or `NOT_TAXABLE`. If absent, hide the VAT label. Neither field changes the request schema. Order creation revalidates shipping and vouchers.
+
+See the [Backend VAT snapshot guide](https://github.com/NguyenVanLoc2002/ecommerce-backend/blob/dev/docs/checkout-order-operations.md#vat-configuration-and-snapshots) and [Cart and Checkout Preview benchmark](https://github.com/NguyenVanLoc2002/ecommerce-backend/blob/dev/docs/checkout-order-operations.md#performance-benchmark).
+
+## Shipping policy (#88)
+
+`GET /api/v1/policies/shipping` returns the currently effective published version with `version`, `title`, `content`, `effectiveFrom` and `publishedAt`. Content is plain text. A 404 means no public version is currently available. The PDP checks only when opening the shipping accordion. The public page is `/policies/shipping`. Fees remain sourced from Checkout.
+
+Updating or deleting an address resets cached Checkout previews even when the same address ID was used for a prior quote. Deleting the selected address clears checkout selection. The Backend continues to calculate prices and fees.

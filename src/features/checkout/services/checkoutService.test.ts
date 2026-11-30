@@ -12,6 +12,7 @@ vi.mock('@/shared/lib/axios', () => ({ apiClient: apiClientMock }));
 import { checkoutService } from './checkoutService';
 
 const previewResponse: OrderPreviewResponse = {
+  confirmationToken: 'server-confirmation-token',
   carrierId: 'carrier-1',
   carrierCode: 'EXPRESS',
   carrierName: 'Express',
@@ -37,9 +38,10 @@ const orderResponse: OrderResponse = {
   carrierCode: 'EXPRESS',
   carrierName: 'Express',
   carrierProviderType: 'AHAMOVE',
-  shippingReceiverName: 'Customer',
-  shippingPhoneNumber: '0900000000',
-  shippingStreetAddress: '1 Main Street',
+  receiverName: 'Customer',
+  receiverPhone: '0900000000',
+  shippingStreet: '1 Main Street',
+  deliveryEstimate: { serviceCode: 'EXPRESS', source: 'CONFIGURED_SLA', basis: 'CARRIER_HANDOVER', minBusinessDays: 2, maxBusinessDays: 3 },
   shippingWard: 'Ward 1',
   shippingDistrict: 'District 1',
   shippingCity: 'Ho Chi Minh City',
@@ -79,21 +81,31 @@ describe('checkoutService', () => {
     };
     apiClientMock.post.mockResolvedValue(previewResponse);
 
-    await expect(checkoutService.previewOrder(payload)).resolves.toMatchObject({ totalAmount: 330000, shippingFee: 30000 });
+    await expect(checkoutService.previewOrder(payload)).resolves.toMatchObject({
+      totalAmount: 330000,
+      shippingFee: 30000,
+      confirmationToken: 'server-confirmation-token',
+    });
     expect(apiClientMock.post).toHaveBeenCalledWith('/orders/preview', payload);
   });
 
-  it('places an order with its action-specific idempotency key', async () => {
+  it('places an order with its action-specific key and confirmed server token', async () => {
     const payload = {
       shippingAddressId: 'address-1',
       carrierId: 'carrier-1',
       paymentMethod: 'ONLINE' as const,
       customerNote: '',
       voucherCode: '',
+      confirmationToken: 'server-confirmation-token',
     };
     apiClientMock.post.mockResolvedValue(orderResponse);
 
-    await expect(checkoutService.placeOrder(payload, 'checkout-attempt-1')).resolves.toMatchObject({ id: 'order-1', grandTotal: 330000 });
+    await expect(checkoutService.placeOrder(payload, 'checkout-attempt-1')).resolves.toMatchObject({
+      id: 'order-1',
+      grandTotal: 330000,
+      deliveryEstimate: { serviceCode: 'EXPRESS', source: 'CONFIGURED_SLA', basis: 'CARRIER_HANDOVER', minBusinessDays: 2, maxBusinessDays: 3 },
+      shippingAddress: { receiverName: 'Customer', phoneNumber: '0900000000', streetAddress: '1 Main Street' },
+    });
     expect(apiClientMock.post).toHaveBeenCalledWith('/orders', payload, {
       headers: { 'Idempotency-Key': 'checkout-attempt-1' },
     });

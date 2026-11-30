@@ -1,3 +1,4 @@
+import { formatAddress } from '@/shared/utils/formatAddress';
 import type { AddressResponse } from '@/shared/types/address.types';
 import type { ApiAuthResponse, ApiAuthUserResponse, AuthResponse, AuthTokens, AuthUser } from '@/shared/types/auth.types';
 import type { Brand, BrandResponse, Category, CategoryResponse, ProductDetail, ProductDetailResponse, ProductImage, ProductListItemResponse, ProductSummary } from '@/shared/types/catalog.types';
@@ -97,6 +98,7 @@ export const toAuthResponse = (response: ApiAuthResponse, profile?: ApiUserProfi
 
 export const toUserProfile = (profile: ApiUserProfileResponse): UserProfile => ({
   ...toAuthUser(profile),
+  emailVerified: profile.emailVerified,
   gender: profile.gender ?? undefined,
   birthDate: profile.birthDate ?? undefined,
   createdAt: profile.createdAt,
@@ -118,7 +120,7 @@ export const toAddress = (address: AddressResponse) => ({
   createdAt: address.createdAt,
 });
 
-export const toCategory = (category: CategoryResponse, itemCount = 0): Category => ({
+export const toCategory = (category: CategoryResponse): Category => ({
   id: category.id,
   parentId: category.parentId,
   slug: category.slug,
@@ -129,7 +131,6 @@ export const toCategory = (category: CategoryResponse, itemCount = 0): Category 
   status: category.status,
   sortOrder: category.sortOrder,
   createdAt: category.createdAt,
-  itemCount,
 });
 
 export const toBrand = (brand: BrandResponse): Brand => ({
@@ -158,7 +159,7 @@ export const toProductSummary = (product: ProductListItemResponse): ProductSumma
     categorySlugs: [],
     price: product.minPrice,
     compareAtPrice: product.maxPrice > product.minPrice ? product.maxPrice : undefined,
-    badges: [product.featured ? 'Featured' : '', product.createdAt ? 'New' : ''].filter(Boolean),
+    badges: product.badge?.label ? [product.badge.label] : [],
     rating: 0,
     reviewCount: 0,
     primaryImage,
@@ -173,6 +174,7 @@ export const toProductDetail = (product: ProductDetailResponse): ProductDetail =
 
 export const toVoucherPreview = (code: string, response: ValidateVoucherResponse): VoucherPreview => ({
   code: response.voucherCode || code,
+  freeShipping: response.freeShipping,
   isApplicable: response.discountAmount > 0,
   message:
     response.discountAmount > 0
@@ -181,7 +183,7 @@ export const toVoucherPreview = (code: string, response: ValidateVoucherResponse
   description:
     response.discountAmount > 0
       ? `Preview amount ${response.discountAmount.toFixed(2)} from ${response.discountType ?? 'promotion'}.`
-      : 'The backend validates voucher eligibility here, but order totals are still unchanged until backend support is completed.',
+      : 'The server calculated this voucher against the current order preview; it does not reduce this order total.',
   discountAmount: response.discountAmount,
 });
 
@@ -195,6 +197,9 @@ export const toCheckoutCarrierOption = (carrier: CheckoutCarrierOptionResponse):
 });
 
 export const toOrderPreview = (preview: OrderPreviewResponse): OrderPreview => ({
+  freeShipping: preview.freeShipping,
+  vatSummary: preview.vatSummary,
+  deliveryEstimate: preview.deliveryEstimate,
   carrierId: preview.carrierId,
   carrierCode: preview.carrierCode,
   carrierName: preview.carrierName,
@@ -207,6 +212,7 @@ export const toOrderPreview = (preview: OrderPreviewResponse): OrderPreview => (
   totalAmount: preview.totalAmount,
   voucherCode: preview.voucherCode,
   customerNote: preview.customerNote,
+  confirmationToken: preview.confirmationToken,
 });
 
 const toCartItem = (item: CartResponse['items'][number]): CartItem => {
@@ -220,6 +226,7 @@ const toCartItem = (item: CartResponse['items'][number]): CartItem => {
     productName: item.productName,
     brandName: item.brandName ?? 'Fashion Shop',
     variantId: item.variantId,
+    variantName: item.variantName ?? undefined,
     sku: item.sku ?? '',
     color: color || 'Default',
     size: size || 'One Size',
@@ -249,6 +256,8 @@ export const toCommerceCart = (
 
   return {
     id: cart.id,
+    freeShipping: cart.freeShipping,
+    vatSummary: cart.vatSummary,
     items,
     totalItems: cart.totalItems,
     subTotal: cart.subTotal,
@@ -275,6 +284,7 @@ const toOrderItem = (item: OrderItemResponse): OrderItem => {
     sku: item.sku ?? '',
     color: color || 'Default',
     size: size || 'One Size',
+    variantName: item.variantName ?? undefined,
     quantity: item.quantity,
     unitPrice: effectivePrice,
     subtotal: item.lineTotal,
@@ -284,18 +294,18 @@ const toOrderItem = (item: OrderItemResponse): OrderItem => {
 
 const toOrderShippingAddress = (order: OrderResponse) => ({
   id: order.id,
-  receiverName: order.shippingReceiverName,
-  phoneNumber: order.shippingPhoneNumber,
-  streetAddress: order.shippingStreetAddress,
+  receiverName: order.receiverName ?? order.shippingReceiverName ?? '',
+  phoneNumber: order.receiverPhone ?? order.shippingPhoneNumber ?? '',
+  streetAddress: order.shippingStreet ?? order.shippingStreetAddress ?? '',
   ward: order.shippingWard,
-  district: order.shippingDistrict,
+  district: order.shippingDistrict ?? '',
   city: order.shippingCity,
   postalCode: order.shippingPostalCode ?? '',
-  addressType: 'HOME' as const,
+  addressType: 'SHIPPING' as const,
   isDefault: false,
   label: '',
-  fullAddress: buildFullAddress({
-    streetAddress: order.shippingStreetAddress,
+  fullAddress: formatAddress({
+    streetAddress: order.shippingStreet ?? order.shippingStreetAddress ?? '',
     ward: order.shippingWard,
     district: order.shippingDistrict,
     city: order.shippingCity,
@@ -318,6 +328,7 @@ export const toCommerceOrder = (
     carrierCode: order.carrierCode ?? undefined,
     carrierName: order.carrierName ?? undefined,
     carrierProviderType: order.carrierProviderType ?? undefined,
+    deliveryEstimate: order.deliveryEstimate,
     paymentMethod: (order.paymentMethod ?? 'COD') as PaymentMethod,
     paymentStatus: order.paymentStatus ?? undefined,
     customerNote: order.customerNote ?? '',
@@ -347,7 +358,8 @@ export const toCommerceOrderFromListItem = (order: OrderListItemResponse): Comme
   paymentStatus: order.paymentStatus ?? undefined,
   customerNote: '',
   voucherCode: undefined,
-  items: [],
+  items: order.itemsPreview?.map(toOrderItem) ?? [],
+  remainingItemLines: order.remainingItemLines,
   shippingAddress: {
     id: order.id,
     receiverName: '',
@@ -357,7 +369,7 @@ export const toCommerceOrderFromListItem = (order: OrderListItemResponse): Comme
     district: '',
     city: '',
     postalCode: '',
-    addressType: 'HOME' as const,
+    addressType: 'SHIPPING' as const,
     isDefault: false,
     label: '',
     fullAddress: '',

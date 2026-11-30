@@ -1,13 +1,16 @@
 import { useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, MapPin, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
 import { useCart } from '@/features/cart/hooks/useCart';
 import { CheckoutCarrierSelector } from '@/features/checkout/components/CheckoutCarrierSelector';
 import { useCheckoutAddresses, useCheckoutPricing } from '@/features/checkout/hooks/useCheckout';
 import { useCheckoutStore } from '@/features/checkout/stores/checkoutStore';
-import { CartSummary } from '@/shared/components/commerce/CartSummary';
-import { CheckoutStepper } from '@/shared/components/commerce/CheckoutStepper';
+import { CheckoutCost } from '@/features/checkout/components/CheckoutCost';
+import { CheckoutSummary } from '@/features/checkout/components/CheckoutSummary';
+import { CheckoutFrame } from '@/features/checkout/components/CheckoutFrame';
+import { CheckoutItems } from '@/features/checkout/components/CheckoutItems';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { ErrorCard } from '@/shared/components/feedback/ErrorCard';
 import { LoadingOverlay } from '@/shared/components/feedback/LoadingOverlay';
@@ -15,27 +18,27 @@ import { Container } from '@/shared/components/layout/Container';
 import { PageSEO } from '@/shared/components/seo/PageSEO';
 import { Button } from '@/shared/components/ui/Button';
 import { buttonStyles } from '@/shared/components/ui/buttonStyles';
+import { formatVatSummary } from '@/shared/utils/formatVatSummary';
 import { formatAddress } from '@/shared/utils/formatAddress';
 
-export const CheckoutAddressPage = () => {
+const CheckoutAddressContent = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const cartQuery = useCart();
   const addressesQuery = useCheckoutAddresses();
   const cart = cartQuery.data;
   const {
     carrierOptions,
     carrierSelectionError,
-    carrierSelectionRequired,
     carriersQuery,
     previewError,
     previewLoading,
     previewQuery,
     previewValueOverrides,
-    selectedCarrier,
     summaryTotals,
   } = useCheckoutPricing(cart);
   const orderPreview = useCheckoutStore((state) => state.orderPreview);
+  const vatLabel = formatVatSummary(previewQuery.isSuccess && !previewLoading ? previewQuery.data?.vatSummary : undefined);
   const selectedAddressId = useCheckoutStore((state) => state.shippingAddressId);
   const selectedCarrierId = useCheckoutStore((state) => state.selectedCarrierId);
   const setCarrierSelectionError = useCheckoutStore((state) => state.setCarrierSelectionError);
@@ -45,16 +48,21 @@ export const CheckoutAddressPage = () => {
   const selectedAddressQuery = searchParams.get('selectedAddressId');
 
   useEffect(() => {
-    if (selectedAddressQuery && addressesQuery.data?.some((address) => address.id === selectedAddressQuery)) {
-      setShippingAddressId(selectedAddressQuery);
-      return;
+    if (selectedAddressQuery && addressesQuery.data) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('selectedAddressId');
+      setSearchParams(next, { replace: true });
+      if (addressesQuery.data.some((address) => address.id === selectedAddressQuery)) {
+        setShippingAddressId(selectedAddressQuery);
+        return;
+      }
     }
 
     if (!selectedAddressId && addressesQuery.data?.length) {
       const defaultAddress = addressesQuery.data.find((address) => address.isDefault) ?? addressesQuery.data[0];
       setShippingAddressId(defaultAddress.id);
     }
-  }, [addressesQuery.data, selectedAddressId, selectedAddressQuery, setShippingAddressId]);
+  }, [addressesQuery.data, searchParams, selectedAddressId, selectedAddressQuery, setSearchParams, setShippingAddressId]);
 
   if (cart?.items.length === 0) {
     return (
@@ -76,147 +84,122 @@ export const CheckoutAddressPage = () => {
     );
   }
 
+  const addresses = addressesQuery.data;
+
   return (
     <>
       <PageSEO description="Choose the customer delivery address for this order." noIndex path={routes.checkoutAddress} title="Checkout Address" />
-      <Container className="space-y-8 py-8 md:space-y-10 md:py-10">
-        <CheckoutStepper currentStep="address" />
-        <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <section className="space-y-6">
-            <div className="space-y-4 border-b border-border pb-8">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-outline">Step 01</p>
-              <h1 className="font-display text-[3.25rem] leading-none text-text-primary md:text-[4.25rem]">Shipping Destination</h1>
-              <p className="max-w-2xl text-sm leading-7 text-text-secondary">
-                Select the address for delivery before continuing through the secure checkout flow.
-              </p>
-            </div>
-            {addressesQuery.isLoading || cartQuery.isLoading ? (
-              <LoadingOverlay className="min-h-[320px] border-border bg-surface" inline label="Loading checkout data..." />
-            ) : null}
-            {addressesQuery.isError ? (
-              <ErrorCard
-                action={<Button onClick={() => void addressesQuery.refetch()}>Try again</Button>}
-                className="border-border bg-surface"
-                description="The address book could not be loaded from the storefront service."
-                title="Address loading failed"
-              />
-            ) : null}
-            <div className="grid gap-4">
-              {addressesQuery.data?.map((address) => {
-                const selected = address.id === selectedAddressId;
-
-                return (
-                  <article
-                    className={`border p-5 transition-colors md:p-6 ${
-                      selected ? 'border-text-primary bg-surface' : 'border-border bg-surface hover:border-text-primary'
-                    }`}
-                    key={address.id}
-                  >
-                    <div className="flex items-start justify-between gap-5">
-                      <button className="flex flex-1 items-start gap-4 text-left" onClick={() => setShippingAddressId(address.id)} type="button">
-                        <span className={`mt-1 inline-flex h-5 w-5 items-center justify-center rounded-full border ${selected ? 'border-text-primary' : 'border-border'}`}>
-                          <span className={`h-2 w-2 rounded-full ${selected ? 'bg-text-primary' : 'bg-transparent'}`} />
-                        </span>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-3">
-                            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-outline">{address.label}</p>
-                            {address.isDefault ? <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-text-primary">Default</span> : null}
-                          </div>
-                          <h2 className="mt-3 font-display text-[2rem] leading-none text-text-primary">{address.receiverName}</h2>
-                          <p className="mt-3 text-sm uppercase tracking-[0.08em] text-text-secondary">{address.phoneNumber}</p>
-                          <p className="mt-3 max-w-xl text-sm leading-7 text-text-secondary">{formatAddress(address)}</p>
-                        </div>
-                      </button>
-                      <div className="hidden shrink-0 md:flex">
-                        <Link
-                          className="text-[11px] font-bold uppercase tracking-[0.18em] text-outline transition-colors hover:text-text-primary"
-                          to={routePaths.profileAddressEdit(address.id, 'checkout')}
-                        >
-                          Edit address
-                        </Link>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-              <Link
-                className="flex min-h-[132px] items-center justify-center border border-dashed border-border px-5 py-8 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-text-primary transition-colors hover:border-text-primary"
-                to={routePaths.profileAddressNew('checkout')}
-              >
-                Add new address
-              </Link>
-            </div>
-            {selectedAddressId ? (
-              <CheckoutCarrierSelector
-                carrierLoading={carriersQuery.isLoading}
-                errorMessage={carriersQuery.isError ? (carriersQuery.error instanceof Error ? carriersQuery.error.message : 'The live carrier list could not be loaded.') : null}
-                onChange={(carrierId) => {
-                  setCarrierSelectionError(null);
-                  setSelectedCarrierId(carrierId);
-                  setOrderPreview(null);
-                }}
-                onRetry={() => void carriersQuery.refetch()}
-                onRetryPreview={() => void previewQuery.refetch()}
-                options={carrierOptions}
-                previewError={previewError}
-                previewLoading={previewLoading}
-                selectedCarrierId={selectedCarrierId}
-                selectionError={carrierSelectionError}
-                shippingServiceName={orderPreview?.shippingServiceName ?? null}
-              />
-            ) : null}
-          </section>
-          {cart && summaryTotals ? (
-            <CartSummary
-              description={
-                !selectedAddressId
-                  ? 'Select an address first, then request a live backend shipping quote.'
-                  : carriersQuery.isError
-                    ? 'Carrier options failed to load. Retry before relying on shipping totals.'
-                    : carrierSelectionError
-                      ? carrierSelectionError
-                      : carrierSelectionRequired && !selectedCarrierId
-                        ? 'Choose a carrier here so checkout can request the live shipping fee before review.'
-                        : previewError
-                          ? 'The live shipping quote failed. Retry the quote before placing the order.'
-                          : orderPreview
-                            ? 'Live totals now come from POST /orders/preview and will refresh when the cart, address, voucher, or carrier changes.'
-                            : 'Waiting for the live backend shipping quote.'
-              }
-              eyebrow="Secure checkout"
-              footer={
-                <div className="space-y-3">
-                  <Button disabled={!selectedAddressId || cart.staleItemCount > 0} fullWidth onClick={() => navigate(routes.checkoutPayment)} size="lg">
-                    Continue to payment
-                  </Button>
-                  <Link className={buttonStyles({ fullWidth: true, variant: 'ghost' })} to={routes.cart}>
-                    Return to bag
-                  </Link>
-                </div>
-              }
-              isTotalsUpdating={previewLoading}
-              supplementary={
-                <div className="space-y-3 text-sm leading-7 text-text-secondary">
-                  <p>Your selected address is stored only for this customer checkout draft.</p>
-                  <p>
-                    {selectedCarrier
-                      ? `${selectedCarrier.name}${orderPreview?.shippingServiceName ? ` / ${orderPreview.shippingServiceName}` : ''}.`
-                      : carrierSelectionRequired
-                        ? 'Carrier selection is still required for a live shipping quote.'
-                        : 'No active carrier is currently available, so preview will fall back to backend shipping fee 0.'}
-                  </p>
-                </div>
-              }
-              title="Order value"
+      <CheckoutFrame
+        step="address"
+        heading={
+          <div className="checkout-section-title">
+            <h1 className="flex items-center gap-2">
+              <MapPin aria-hidden="true" className="size-4 md:hidden" />
+              <span className="md:hidden">Địa chỉ nhận hàng</span>
+              <span className="hidden md:inline">1. Địa chỉ giao hàng</span>
+            </h1>
+            {addresses ? <span className="text-xs text-text-secondary md:hidden">{addresses.length} địa chỉ lưu</span> : null}
+            <Link className="checkout-link max-md:!hidden" to={routePaths.profileAddressNew('checkout')}>
+              <Plus size={14} aria-hidden="true" /> Thêm địa chỉ mới
+            </Link>
+          </div>
+        }
+        summary={cart && summaryTotals ? (
+          <CheckoutSummary count={cart.totalItems} title={<><span className="md:hidden">Tóm tắt đơn hàng</span><span className="hidden md:inline">Đơn hàng của bạn</span></>}>
+            <CheckoutItems items={cart.items} />
+            <CheckoutCost
+              overrides={previewValueOverrides}
+              pending={previewLoading}
+              shippingLabel={orderPreview?.shippingServiceName}
               totals={summaryTotals}
-              valueOverrides={previewValueOverrides}
-              variant="checkout"
+              vatLabel={vatLabel}
+              voucherCode={orderPreview?.voucherCode}
             />
-          ) : null}
-        </div>
-      </Container>
+            <p className="checkout-info max-md:!hidden"><ShieldCheck size={16} aria-hidden="true" /> Phí vận chuyển được tính theo địa chỉ và đơn vị giao hàng đã chọn.</p>
+          </CheckoutSummary>
+        ) : null}
+        actions={cart ? (
+          <div className="checkout-action-row">
+            <Button className="checkout-next" disabled={!addresses?.some((address) => address.id === selectedAddressId) || cart.staleItemCount > 0} onClick={() => navigate(routes.checkoutPayment)}>
+              Tiếp tục sang bước thanh toán <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+            <Link className="checkout-link" to={routes.cart}><ArrowLeft size={15} aria-hidden="true" /> Quay lại giỏ hàng</Link>
+          </div>
+        ) : null}
+      >
+        {addressesQuery.isLoading || cartQuery.isLoading ? <LoadingOverlay className="min-h-24" inline label="Đang tải thông tin giao hàng…" /> : null}
+        {addressesQuery.isError ? (
+          <ErrorCard action={<Button onClick={() => void addressesQuery.refetch()}>Thử lại</Button>} description="Hãy tải lại sổ địa chỉ để tiếp tục." title="Không tải được địa chỉ" />
+        ) : null}
+        {cartQuery.isError ? (
+          <ErrorCard action={<Button onClick={() => void cartQuery.refetch()}>Thử lại</Button>} description="Hãy tải lại giỏ hàng để tiếp tục." title="Không tải được giỏ hàng" />
+        ) : null}
+        {addresses?.map((address) => {
+          const selected = address.id === selectedAddressId;
+          return (
+            <article className={`checkout-choice ${selected ? 'is-selected' : ''}`} key={address.id}>
+              <div className="flex flex-col items-start justify-between gap-2 md:flex-row">
+                <button aria-pressed={selected} className="flex min-h-11 w-full flex-1 items-start gap-3 text-left" onClick={() => setShippingAddressId(address.id)} type="button">
+                  <span aria-hidden="true" className="checkout-radio" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <span className="font-semibold">{address.receiverName}</span>
+                      <span className="text-text-secondary">{address.phoneNumber}</span>
+                      {address.isDefault ? <span className="checkout-chip uppercase">Mặc định</span> : null}
+                    </div>
+                    <p className="text-xs leading-relaxed text-text-secondary">{formatAddress(address)}</p>
+                  </div>
+                </button>
+                <Link className="checkout-link ml-7 min-h-11 shrink-0 md:ml-0 md:underline" to={routePaths.profileAddressEdit(address.id, 'checkout')}>
+                  <Pencil aria-hidden="true" className="size-3.5 md:hidden" /> Chỉnh sửa
+                </Link>
+                {!selected ? <button className="checkout-link shrink-0 underline max-md:!hidden" onClick={() => setShippingAddressId(address.id)} type="button">Chọn địa chỉ này</button> : null}
+              </div>
+            </article>
+          );
+        })}
+        {addresses?.length === 0 ? <p className="checkout-info">Thêm địa chỉ giao hàng để tiếp tục.</p> : null}
+        {addresses && <Link className={`checkout-link rounded bg-surface-muted ${addresses.length ? 'md:!hidden' : ''}`} to={routePaths.profileAddressNew('checkout')}><Plus size={15} aria-hidden="true" /> Thêm địa chỉ giao hàng mới</Link>}
+        {selectedAddressId ? (
+          <CheckoutCarrierSelector
+            carrierLoading={carriersQuery.isLoading}
+            errorMessage={carriersQuery.isError ? 'Không tải được danh sách đơn vị vận chuyển.' : null}
+            onChange={(carrierId) => {
+              setCarrierSelectionError(null);
+              setSelectedCarrierId(carrierId);
+              setOrderPreview(null);
+            }}
+            onRetry={() => void carriersQuery.refetch()}
+            onRetryPreview={() => void previewQuery.refetch()}
+            options={carrierOptions}
+            previewError={previewError}
+            previewLoading={previewLoading}
+            selectedCarrierId={selectedCarrierId}
+            selectionError={carrierSelectionError}
+            deliveryEstimate={previewQuery.isSuccess && !previewLoading ? previewQuery.data?.deliveryEstimate : undefined}
+            shippingFee={!previewLoading ? orderPreview?.shippingFee : undefined}
+            shippingServiceName={orderPreview?.shippingServiceName}
+          />
+        ) : null}
+      </CheckoutFrame>
     </>
   );
+};
+
+export const CheckoutAddressPage = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const state: unknown = location.state;
+  const cartState = state && typeof state === 'object' && 'cartVoucherCode' in state ? state : null;
+
+  useEffect(() => {
+    if (!cartState) return;
+    const code = typeof cartState.cartVoucherCode === 'string' ? cartState.cartVoucherCode : '';
+    useCheckoutStore.setState({ voucherCode: code, voucherPreview: null, orderPreview: null });
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+  }, [cartState, location.pathname, location.search, navigate]);
+
+  return cartState ? null : <CheckoutAddressContent />;
 };
 
 export default CheckoutAddressPage;

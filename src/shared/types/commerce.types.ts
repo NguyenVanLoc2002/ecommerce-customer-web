@@ -12,6 +12,7 @@ export interface CartItem {
   productName: string;
   brandName: string;
   variantId: string;
+  variantName?: string;
   sku: string;
   color: string;
   size: string;
@@ -41,7 +42,26 @@ export interface CheckoutCarrierOption {
   description?: string | null;
 }
 
-export interface CommerceCart extends CartTotals {
+export interface FreeShippingProgress {
+  enabled: boolean;
+  threshold: number;
+  eligibleAmount: number;
+  remainingAmount: number;
+  qualified: boolean;
+  currency: 'VND';
+  policyRevision: number;
+}
+
+export type StorefrontVatSummary =
+  | { kind: 'INCLUDED_SINGLE_RATE'; rateFraction: number }
+  | { kind: 'INCLUDED_MULTIPLE_RATES' | 'NOT_TAXABLE' };
+
+export interface StorefrontPricing {
+  freeShipping?: FreeShippingProgress;
+  vatSummary?: StorefrontVatSummary;
+}
+
+export interface CommerceCart extends CartTotals, StorefrontPricing {
   id: string;
   items: CartItem[];
   updatedAt: string;
@@ -49,6 +69,7 @@ export interface CommerceCart extends CartTotals {
 }
 
 export interface VoucherPreview {
+  freeShipping?: FreeShippingProgress;
   code: string;
   isApplicable: boolean;
   message: string;
@@ -63,6 +84,7 @@ export interface OrderItem {
   productName: string;
   brandName: string;
   variantId: string;
+  variantName?: string;
   sku: string;
   color: string;
   size: string;
@@ -82,11 +104,13 @@ export interface CommerceOrder extends CartTotals {
   carrierCode?: string;
   carrierName?: string;
   carrierProviderType?: string;
+  deliveryEstimate?: DeliveryEstimate;
   paymentMethod: PaymentMethod;
   paymentStatus?: string;
   customerNote: string;
   voucherCode?: string;
   items: OrderItem[];
+  remainingItemLines?: number;
   shippingAddress: CustomerAddress;
   canCancel: boolean;
 }
@@ -109,7 +133,7 @@ export interface CartItemResponse {
   createdAt: string;
 }
 
-export interface CartResponse {
+export interface CartResponse extends StorefrontPricing {
   id: string;
   items: CartItemResponse[];
   totalItems: number;
@@ -118,6 +142,7 @@ export interface CartResponse {
 }
 
 export interface ValidateVoucherResponse {
+  freeShipping?: FreeShippingProgress;
   voucherCode: string;
   promotionName: string | null;
   discountType: string | null;
@@ -150,6 +175,8 @@ export interface OrderListItemResponse {
   status: OrderStatus;
   paymentMethod: PaymentMethod | null;
   paymentStatus: string | null;
+  itemsPreview?: OrderItemResponse[];
+  remainingItemLines?: number;
   totalItems: number;
   totalAmount: number;
   createdAt: string;
@@ -164,7 +191,16 @@ export interface CheckoutCarrierOptionResponse {
   description: string | null;
 }
 
-export interface OrderPreviewResponse {
+export interface DeliveryEstimate {
+  serviceCode: string;
+  source: 'CONFIGURED_SLA';
+  basis: 'CARRIER_HANDOVER';
+  minBusinessDays: number;
+  maxBusinessDays: number;
+}
+
+export interface OrderPreviewResponse extends StorefrontPricing {
+  deliveryEstimate?: DeliveryEstimate;
   carrierId: string | null;
   carrierCode: string | null;
   carrierName: string | null;
@@ -177,9 +213,11 @@ export interface OrderPreviewResponse {
   totalAmount: number;
   voucherCode: string | null;
   customerNote: string | null;
+  confirmationToken?: string;
 }
 
-export interface OrderPreview {
+export interface OrderPreview extends StorefrontPricing {
+  deliveryEstimate?: DeliveryEstimate;
   carrierId?: string | null;
   carrierCode?: string | null;
   carrierName?: string | null;
@@ -192,6 +230,7 @@ export interface OrderPreview {
   totalAmount: number;
   voucherCode?: string | null;
   customerNote?: string | null;
+  confirmationToken?: string;
 }
 
 export interface OrderResponse {
@@ -205,11 +244,15 @@ export interface OrderResponse {
   carrierCode: string | null;
   carrierName: string | null;
   carrierProviderType: string | null;
-  shippingReceiverName: string;
-  shippingPhoneNumber: string;
-  shippingStreetAddress: string;
+  deliveryEstimate?: DeliveryEstimate;
+  receiverName?: string;
+  receiverPhone?: string;
+  shippingStreet?: string;
+  shippingReceiverName?: string;
+  shippingPhoneNumber?: string;
+  shippingStreetAddress?: string;
   shippingWard: string;
-  shippingDistrict: string;
+  shippingDistrict?: string | null;
   shippingCity: string;
   shippingPostalCode: string | null;
   subTotal: number;
@@ -234,6 +277,7 @@ export interface CheckoutDraft {
 }
 
 export interface CheckoutOrderInput {
+  confirmationToken?: string;
   shippingAddressId: string;
   carrierId?: string;
   paymentMethod: PaymentMethod;

@@ -1,3 +1,4 @@
+import { AlertCircle, ArrowLeft, ArrowRight, CircleCheck, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { routes } from '@/constants/routes';
@@ -5,26 +6,23 @@ import { useCart } from '@/features/cart/hooks/useCart';
 import { VoucherForm } from '@/features/checkout/components/VoucherForm';
 import { useCheckoutPricing } from '@/features/checkout/hooks/useCheckout';
 import { useCheckoutStore } from '@/features/checkout/stores/checkoutStore';
-import { CartSummary } from '@/shared/components/commerce/CartSummary';
-import { CheckoutStepper } from '@/shared/components/commerce/CheckoutStepper';
+import { CheckoutCost } from '@/features/checkout/components/CheckoutCost';
+import { CheckoutSummary } from '@/features/checkout/components/CheckoutSummary';
+import { CheckoutFrame } from '@/features/checkout/components/CheckoutFrame';
+import { CheckoutItems } from '@/features/checkout/components/CheckoutItems';
+import { ErrorCard } from '@/shared/components/feedback/ErrorCard';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { LoadingOverlay } from '@/shared/components/feedback/LoadingOverlay';
 import { Container } from '@/shared/components/layout/Container';
 import { PageSEO } from '@/shared/components/seo/PageSEO';
 import { Button } from '@/shared/components/ui/Button';
 import { buttonStyles } from '@/shared/components/ui/buttonStyles';
-import { useUiStore } from '@/shared/stores/uiStore';
-import { formatMoney } from '@/shared/utils/formatMoney';
-
-const sampleOffers = [
-  { code: 'FIRSTLOOK', title: 'First order preview', detail: 'Preview a welcoming discount for a first edit.' },
-  { code: 'EDITOR25', title: 'Editorial set', detail: 'Preview a larger incentive on higher-value selections.' },
-  { code: 'ACCESSORY10', title: 'Accessory pairing', detail: 'Available when an accessory is already in the bag.' },
-] as const;
+import { getServiceErrorCode } from '@/shared/lib/idempotentMutation';
+import { formatVatSummary } from '@/shared/utils/formatVatSummary';
+import { formatVnd } from '@/shared/utils/formatVnd';
 
 export const CheckoutVoucherPage = () => {
   const navigate = useNavigate();
-  const addToast = useUiStore((state) => state.addToast);
   const cartQuery = useCart();
   const cart = cartQuery.data;
   const {
@@ -34,7 +32,7 @@ export const CheckoutVoucherPage = () => {
     previewError,
     previewLoading,
     previewValueOverrides,
-    selectedCarrier,
+    previewQuery,
     summaryTotals,
   } = useCheckoutPricing(cart);
   const voucherCode = useCheckoutStore((state) => state.voucherCode);
@@ -62,106 +60,95 @@ export const CheckoutVoucherPage = () => {
     );
   }
 
+  const setCode = (code: string) => {
+    if (code !== voucherCode) {
+      setVoucherCode(code);
+    } else if (previewQuery.isError) {
+      void previewQuery.refetch();
+    }
+  };
+  const appliedVoucher = !previewLoading && !previewError && orderPreview?.voucherCode?.toUpperCase() === voucherCode.toUpperCase() ? orderPreview : null;
+  const firstItem = cart?.items[0];
+  const needsAddress = carriersQuery.isError || carrierSelectionError || (carrierSelectionRequired && !selectedCarrierId);
+  const errorCode = getServiceErrorCode(previewQuery.error);
+  const voucherRejected = errorCode?.startsWith('VOUCHER_');
+  const vatLabel = formatVatSummary(previewQuery.isSuccess && !previewLoading ? previewQuery.data?.vatSummary : undefined);
+
   return (
     <>
       <PageSEO description="Preview voucher eligibility before reviewing the order." noIndex path={routes.checkoutVoucher} title="Checkout Voucher" />
-      <Container className="space-y-8 py-8 md:space-y-10 md:py-10">
-        <CheckoutStepper currentStep="voucher" />
-        <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <section className="space-y-6">
-            <div className="space-y-4 border-b border-border pb-8">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-outline">Step 03</p>
-              <h1 className="font-display text-[3.25rem] leading-none text-text-primary md:text-[4.25rem]">Apply Rewards &amp; Vouchers</h1>
-                <p className="max-w-2xl text-sm leading-7 text-text-secondary">
-                Enter a code to refresh the cart-aware order preview. The server calculates the discount, shipping, and total.
-              </p>
+      <CheckoutFrame
+        step="voucher"
+        heading={
+          <>
+            <p className="checkout-kicker mb-2 hidden md:block">Ưu đãi thanh toán</p>
+            <h1>Mã giảm giá &amp; Khuyến mãi</h1>
+            <p>Áp dụng mã ưu đãi cho các sản phẩm đủ điều kiện trong đơn hàng.</p>
+          </>
+        }
+        context={firstItem && cart ? (
+          <div className="checkout-panel flex items-center gap-3">
+            <img alt={firstItem.primaryImage.alt} className="h-16 w-12 rounded-sm object-cover" height={64} src={firstItem.primaryImage.src} width={48} />
+            <div className="min-w-0 space-y-1">
+              {firstItem.brandName ? <p className="checkout-kicker">{firstItem.brandName}</p> : null}
+              <p className="text-sm font-semibold">{cart.totalItems} sản phẩm trong đơn</p>
+              <p className="text-xs text-text-secondary">Tạm tính: {formatVnd(cart.subTotal)}</p>
             </div>
-            {cartQuery.isLoading ? <LoadingOverlay className="min-h-[320px] border-border bg-surface" inline label="Loading voucher preview..." /> : null}
-            <div className="border border-border bg-surface px-5 py-5 md:px-6">
-              <VoucherForm
-                defaultValue={voucherCode}
-                loading={previewLoading}
-                onSubmit={(nextVoucherCode) => {
-                  setVoucherCode(nextVoucherCode.trim().toUpperCase());
-                  addToast({ tone: 'info', title: 'Checking your code', description: 'The order preview is being recalculated from your cart.' });
-                }}
-              />
+          </div>
+        ) : null}
+        summary={cart && summaryTotals ? (
+          <CheckoutSummary count={cart.totalItems} title="Đơn hàng của bạn">
+            <div className="hidden md:block"><CheckoutItems items={cart.items} /></div>
+            <CheckoutCost overrides={previewValueOverrides} pending={previewLoading} shippingLabel={orderPreview?.shippingServiceName} totals={summaryTotals} vatLabel={vatLabel} voucherCode={voucherCode} />
+            <p className="checkout-info"><ShieldCheck size={16} aria-hidden="true" /> Hệ thống tính ưu đãi theo giỏ hàng và kiểm tra lại khi đặt hàng.</p>
+          </CheckoutSummary>
+        ) : null}
+        actions={cart ? (
+          <div>
+            <Button className="checkout-next" disabled={Boolean(voucherCode && (previewLoading || previewError))} fullWidth onClick={() => navigate(routes.checkoutReview)}>
+              Tiếp tục sang bước xem lại đơn hàng <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+            <div className="checkout-action-row mt-2">
+              <button className="checkout-link" onClick={() => { setVoucherCode(''); navigate(routes.checkoutReview); }} type="button">
+                Tiếp tục không dùng mã
+              </button>
+              <Link className="checkout-link" to={routes.checkoutPayment}><ArrowLeft size={15} aria-hidden="true" /> Quay lại bước Thanh toán</Link>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
-              {sampleOffers.map((offer) => (
-                <div className="border border-border bg-surface px-4 py-5" key={offer.code}>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-outline">{offer.code}</p>
-                  <h2 className="mt-3 font-display text-[1.5rem] leading-none text-text-primary">{offer.title}</h2>
-                  <p className="mt-3 text-sm leading-7 text-text-secondary">{offer.detail}</p>
-                </div>
-              ))}
-            </div>
-            {voucherCode && orderPreview?.voucherCode ? (
-              <div aria-live="polite" className="border border-brand-primary bg-surface px-5 py-5 md:px-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-outline">Server order preview</p>
-                    <h2 className="mt-3 text-2xl font-semibold leading-tight text-text-primary">{orderPreview.voucherCode}</h2>
-                  </div>
-                  <p className="text-sm font-semibold text-text-primary">
-                    Discount {formatMoney(orderPreview.discountAmount)}
-                  </p>
-                </div>
-                <p className="mt-4 text-sm leading-7 text-text-secondary">Your cart discount and order total below come from the current server preview.</p>
+          </div>
+        ) : null}
+      >
+        {cartQuery.isLoading ? <LoadingOverlay className="min-h-24" inline label="Đang tải giỏ hàng…" /> : null}
+        {cartQuery.isError ? <ErrorCard action={<Button onClick={() => void cartQuery.refetch()}>Thử lại</Button>} description="Hãy tải lại giỏ hàng để tiếp tục." title="Không tải được giỏ hàng" /> : null}
+        <section className="checkout-voucher-form space-y-3">
+          <VoucherForm defaultValue={voucherCode} loading={previewLoading && Boolean(voucherCode)} onClear={() => setVoucherCode('')} onSubmit={(code) => setCode(code.trim().toUpperCase())} />
+          {appliedVoucher?.voucherCode ? (
+            <div aria-live="polite" className="checkout-voucher-result">
+              <div className="flex flex-wrap items-center gap-2">
+                <CircleCheck size={16} aria-hidden="true" />
+                <h2 className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{appliedVoucher.voucherCode}</h2>
+                <span className="checkout-chip ml-auto bg-surface uppercase">Đang áp dụng</span>
               </div>
-            ) : null}
-            {previewError ? <p aria-live="polite" className="border border-danger/30 bg-danger/5 p-4 text-sm text-danger" role="alert">{previewError}</p> : null}
-          </section>
-          {cart && summaryTotals ? (
-            <CartSummary
-              description={
-                carriersQuery.isError
-                  ? 'Carrier options failed to load. Retry the shipping quote before relying on checkout totals.'
-                  : carrierSelectionError
-                    ? carrierSelectionError
-                    : carrierSelectionRequired && !selectedCarrierId
-                      ? 'Select a carrier before the backend can confirm shipping totals for this voucher preview.'
-                      : previewError
-                        ? 'The live shipping quote failed. Retry the quote before placing the order.'
-                        : orderPreview
-                          ? 'Totals are calculated by the server from your active cart and selected delivery option.'
-                          : 'The server will calculate the discount and delivery once your address and carrier are selected.'
-              }
-              eyebrow="Order value"
-              footer={
-                <div className="space-y-3">
-                  <Button fullWidth onClick={() => navigate(routes.checkoutReview)} size="lg">
-                    Continue to review
-                  </Button>
-                  <Button fullWidth onClick={() => navigate(routes.checkoutPayment)} variant="ghost">
-                    Return to payment
-                  </Button>
-                  <Button fullWidth onClick={() => navigate(routes.checkoutReview)} variant="ghost">
-                    Skip this step
-                  </Button>
-                </div>
-              }
-              isTotalsUpdating={previewLoading}
-              supplementary={
-                <div className="space-y-3 text-sm leading-7 text-text-secondary">
-                  <p>Codes are checked against your cart by the order preview. Order placement recalculates and redeems the code.</p>
-                  <p>
-                    {selectedCarrier
-                      ? `${selectedCarrier.name}${orderPreview?.shippingServiceName ? ` / ${orderPreview.shippingServiceName}` : ''}.`
-                      : carrierSelectionRequired
-                        ? 'Carrier selection is still missing.'
-                        : 'No active carrier is available, so backend preview keeps shipping at 0.'}
-                  </p>
-                </div>
-              }
-              title="Summary"
-              totals={summaryTotals}
-              valueOverrides={previewValueOverrides}
-              variant="checkout"
-            />
+              <p className="mt-2 text-xs text-text-secondary">Giảm {formatVnd(appliedVoucher.discountAmount)} cho đơn hàng này.</p>
+              <div className="flex justify-end">
+                <button className="checkout-link underline" onClick={() => setVoucherCode('')} type="button">Hủy mã</button>
+              </div>
+            </div>
           ) : null}
-        </div>
-      </Container>
+          {needsAddress ? (
+            <div className="checkout-info" role="status"><ShieldCheck size={16} aria-hidden="true" /><Link className="underline" to={routes.checkoutAddress}>Kiểm tra địa chỉ và vận chuyển để tính ưu đãi.</Link></div>
+          ) : null}
+          {previewError ? (
+            <div className="checkout-info checkout-info--error" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="checkout-section-heading text-current">{voucherRejected ? 'Mã không khả dụng' : 'Chưa tính được tổng tiền'}</h2>
+                <p className="mt-1">{errorCode === 'VOUCHER_EXPIRED' ? 'Mã ưu đãi đã hết hạn.' : voucherRejected ? 'Mã ưu đãi không áp dụng cho đơn hàng này.' : 'Hãy tính lại tổng tiền hoặc kiểm tra thông tin giao hàng.'}</p>
+                {!voucherRejected ? <button className="checkout-link underline" onClick={() => void previewQuery.refetch()} type="button">Tính lại</button> : null}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      </CheckoutFrame>
     </>
   );
 };

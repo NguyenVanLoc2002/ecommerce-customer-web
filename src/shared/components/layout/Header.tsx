@@ -1,38 +1,28 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Bell, ChevronDown, Menu, Search, ShoppingBag, User2 } from 'lucide-react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { ArrowLeft, Bell, Menu, Search, ShoppingBag, User2 } from 'lucide-react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
 import { useLogout } from '@/features/auth/hooks/useLogout';
 import { useCartItemCount } from '@/features/cart/hooks/useCart';
 import { getAccountNavItems, isAccountNavItemActive } from '@/shared/components/layout/accountNavigation';
+import { catalogNavigation } from '@/shared/components/layout/catalogNavigation';
 import { Drawer } from '@/shared/components/overlays/Drawer';
 import { useUnreadNotificationCount } from '@/shared/hooks/useNotifications';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useUiStore } from '@/shared/stores/uiStore';
-import { SORT_OPTIONS } from '@/shared/types/enums';
 import { cn } from '@/shared/utils/cn';
 
-const collectionLinks = [
-  { label: 'Sản phẩm', to: routes.products },
-  { label: 'Hàng mới', to: `${routes.products}?sort=${SORT_OPTIONS.NEWEST}` },
-  { label: 'Nổi bật', to: `${routes.products}?sort=${SORT_OPTIONS.FEATURED}` },
-];
-
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    'min-h-11 border-b border-transparent px-1 py-3 text-sm text-text-secondary transition-colors duration-200 hover:text-text-primary',
-    isActive && 'border-text-primary text-text-primary',
-  );
-
 const headerIconButtonClassName =
-  'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-button text-text-primary transition-colors hover:bg-surface-muted hover:text-brand-primary focus-visible:bg-surface-muted';
+  'relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-button text-sm text-text-primary transition-colors hover:text-brand-primary';
+
 const headerBadgeClassName =
   'pointer-events-none absolute -right-2 -top-2 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-text-primary px-1 text-[10px] font-bold text-white';
 
 export const Header = () => {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const [searchParams] = useSearchParams();
   const closeMobileNav = useUiStore((state) => state.closeMobileNav);
   const isMobileNavOpen = useUiStore((state) => state.isMobileNavOpen);
   const openMobileNav = useUiStore((state) => state.openMobileNav);
@@ -48,17 +38,19 @@ export const Header = () => {
   const cartItemCountQuery = useCartItemCount(Boolean(user && accessToken));
   const unreadNotificationCount = unreadNotificationCountQuery.data ?? 0;
   const cartItemCount = cartItemCountQuery.data ?? 0;
-  const productSurface = pathname.startsWith(routes.products);
+  const isHome = pathname === routes.home;
+  const isCart = pathname === routes.cart;
+  const isProductList = pathname === routes.products;
+  const isCatalog = pathname === routes.products || pathname.startsWith(`${routes.products}/`);
+  const category = isCatalog ? searchParams.get('category') : null;
   const cartTarget = user ? routes.cart : routePaths.loginRedirect(routes.cart);
-  const navLinks = collectionLinks;
-  const logo = 'FASHION SHOP';
   const accountNavItems = getAccountNavItems({ includeNotifications: false });
   const cartBadgeText = cartItemCount > 99 ? '99+' : String(cartItemCount);
-  const cartAriaLabel = cartItemCount > 0 ? `Shopping bag, ${cartItemCount} item${cartItemCount === 1 ? '' : 's'}` : 'Shopping bag';
+  const cartAriaLabel = cartItemCount > 0 ? `Giỏ hàng, ${cartItemCount} sản phẩm` : 'Giỏ hàng';
 
   useEffect(() => {
     setIsAccountMenuOpen(false);
-  }, [pathname]);
+  }, [pathname, search]);
 
   useEffect(() => {
     if (!isAccountMenuOpen) {
@@ -104,94 +96,93 @@ export const Header = () => {
     setIsAccountMenuOpen(true);
   };
 
+  const handleAccountMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-account-menu-item]:not(:disabled)'));
+    if (!items.length) return;
+
+    event.preventDefault();
+    const current = items.findIndex((item) => item === document.activeElement);
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
+      (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[index]?.focus();
+  };
+
+  const accountIcon = (
+    <span className={cn('grid size-8 shrink-0 place-items-center rounded-full text-surface', isHome || isProductList || isCart ? 'bg-[rgb(var(--discovery-control))]' : 'bg-brand-primary', isHome && 'lg:hidden')}>
+      <User2 aria-hidden="true" className="size-[18px]" strokeWidth={1.7} />
+    </span>
+  );
+
   return (
-    <header className="glass-header fixed inset-x-0 top-0 z-50 border-b border-border print:hidden">
-      <div className="mx-auto flex min-h-[72px] max-w-layout items-center justify-between gap-2 px-page md:min-h-20 md:gap-4">
-        <div className="flex min-w-0 items-center gap-2 md:gap-8">
-          <button
-            aria-expanded={isMobileNavOpen}
-            aria-label="Mở danh mục"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-text-primary transition-colors hover:text-brand-primary md:hidden"
-            onClick={openMobileNav}
-            type="button"
-          >
-            <Menu className="h-5 w-5" strokeWidth={1.6} />
-          </button>
+    <header className={cn('fixed inset-x-0 top-0 z-50 print:hidden', isHome || isCart ? 'bg-canvas lg:border-b lg:border-border' : 'bg-canvas/90 shadow-subtle backdrop-blur-md')}>
+      <div className={cn(
+        'mx-auto flex items-center justify-between gap-0.5 px-4 lg:gap-4 lg:px-12',
+        isHome ? 'h-16 max-w-[1440px] px-4 lg:h-20 lg:px-8' : isCatalog || isCart ? 'h-14 max-w-layout lg:h-16' : 'h-[72px] max-w-layout lg:h-20',
+      )}>
+        <div className={cn('flex min-w-0 items-center gap-1 sm:gap-3 lg:gap-10', (isHome || isProductList || isCart) && 'min-[360px]:gap-3', isHome && 'lg:gap-12')}>
+          {isCart ? (
+            <Link aria-label="Quay lại danh sách sản phẩm" className={cn(headerIconButtonClassName, '-ml-2 lg:hidden')} to={routes.products}>
+              <ArrowLeft aria-hidden="true" className="size-5" />
+            </Link>
+          ) : (
+            <button
+              aria-expanded={isMobileNavOpen}
+              aria-label="Mở danh mục"
+              className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center text-text-primary transition-colors hover:text-brand-primary lg:hidden"
+              onClick={openMobileNav}
+              type="button"
+            >
+              <Menu aria-hidden="true" className="size-[22px]" strokeWidth={1.6} />
+            </button>
+          )}
           <Link
-            className={cn(
-              'whitespace-nowrap text-xs font-semibold tracking-[0.08em] text-text-primary transition-opacity hover:opacity-70 sm:text-sm md:text-lg',
-              productSurface && 'md:text-lg',
-            )}
+            className={cn('inline-flex min-h-11 items-center whitespace-nowrap text-xs font-semibold tracking-tight transition-colors hover:text-brand-primary min-[360px]:text-base', (isHome || isCart) && 'lg:text-lg lg:font-bold lg:tracking-widest')}
             to={routes.home}
           >
-            {logo}
+            FASHION SHOP
           </Link>
-        </div>
-        <nav aria-label="Danh mục sản phẩm" className="hidden items-center gap-5 lg:flex">
-          {navLinks.map((link) => (
-            <NavLink className={navLinkClass} key={link.label} to={link.to}>
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2 md:gap-3">
-          <Link aria-label="Tìm kiếm sản phẩm" className={headerIconButtonClassName} to={routes.products}>
-            <Search aria-hidden="true" className="h-5 w-5" strokeWidth={1.7} />
-          </Link>
-          {user ? (
-            <Link
-              aria-label="Thông báo"
-              className={cn(headerIconButtonClassName, 'hidden md:inline-flex')}
-              to={routes.notifications}
-            >
-              <Bell className="h-5 w-5" strokeWidth={1.7} />
-              {unreadNotificationCount > 0 ? (
-                <span aria-hidden="true" className={headerBadgeClassName}>
-                  {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                </span>
-              ) : null}
-            </Link>
-          ) : null}
-          <Link
-            aria-label={cartAriaLabel}
-            className={headerIconButtonClassName}
-            to={cartTarget}
-          >
-            <ShoppingBag className="h-5 w-5" strokeWidth={1.7} />
-            {cartItemCount > 0 ? (
-              <motion.span
-                animate={reducedMotion ? undefined : { opacity: 1, scale: 1 }}
-                aria-hidden="true"
-                className={headerBadgeClassName}
-                initial={reducedMotion ? false : { opacity: 0.6, scale: 0.8 }}
-                key={cartBadgeText}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          <nav aria-label="Danh mục sản phẩm" className={cn('hidden items-center gap-7 lg:flex', isHome && 'lg:gap-8')}>
+            {catalogNavigation.map((link) => (
+              <Link
+                aria-current={category === link.slug ? 'page' : undefined}
+                className={cn('inline-flex min-h-11 items-center whitespace-nowrap text-sm text-text-secondary transition-colors hover:text-brand-primary', isHome && 'text-[15px] text-text-primary', category === link.slug && 'font-semibold text-brand-primary underline underline-offset-8')}
+                key={link.slug}
+                to={link.to}
               >
-                {cartBadgeText}
-              </motion.span>
-            ) : null}
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className={cn('flex shrink-0 items-center gap-0.5 min-[360px]:gap-1', isHome ? 'lg:gap-2' : 'lg:gap-4')}>
+          <Link aria-label="Tìm kiếm sản phẩm" className={cn(headerIconButtonClassName, 'lg:px-2')} to={routePaths.productSearch()}>
+            <Search aria-hidden="true" className="size-5" strokeWidth={1.7} />
+            {!isCart ? <span className="hidden lg:inline">Tìm kiếm</span> : null}
           </Link>
           {user ? (
-            <div className="relative">
+            <div className={cn('relative', isCart && 'order-2 lg:order-none')}>
               <button
                 aria-controls={isAccountMenuOpen ? accountMenuId : undefined}
                 aria-expanded={isAccountMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Open account menu"
-                className={cn(headerIconButtonClassName, isAccountMenuOpen && 'bg-surface-muted')}
+                className={cn(headerIconButtonClassName, 'lg:px-2', isAccountMenuOpen && 'bg-surface-muted')}
                 onClick={() => setIsAccountMenuOpen((open) => !open)}
                 onKeyDown={handleAccountMenuButtonKeyDown}
                 ref={accountMenuButtonRef}
                 type="button"
               >
-                <User2 className="h-5 w-5" strokeWidth={1.7} />
-                <ChevronDown className={cn('h-3.5 w-3.5 text-outline transition-transform duration-300', isAccountMenuOpen && 'rotate-180')} strokeWidth={1.7} />
+                <span className="hidden lg:inline">Tài khoản</span>
+                {accountIcon}
               </button>
               {isAccountMenuOpen ? (
                 <div
                   aria-label="Account menu"
                   className="absolute right-0 top-full z-50 mt-3 w-[min(18rem,calc(100vw-2rem))] border border-border bg-surface p-2 shadow-subtle"
                   id={accountMenuId}
+                  onKeyDown={handleAccountMenuKeyDown}
                   ref={accountMenuRef}
                   role="menu"
                 >
@@ -241,47 +232,81 @@ export const Header = () => {
           ) : (
             <Link
               aria-label="Đăng nhập"
-              className={headerIconButtonClassName}
+              className={cn(headerIconButtonClassName, 'lg:px-2')}
               to={routes.login}
             >
-              <User2 className="h-5 w-5" strokeWidth={1.7} />
+              <span className="hidden lg:inline">Tài khoản</span>
+              {accountIcon}
             </Link>
           )}
+          <Link
+            aria-label={cartAriaLabel}
+            className={cn(headerIconButtonClassName, 'gap-1 px-2 lg:gap-1.5', isCart && 'lg:uppercase')}
+            to={cartTarget}
+          >
+            <ShoppingBag aria-hidden="true" className={cn('size-5', (isHome || isCart) && 'lg:hidden')} strokeWidth={1.7} />
+            <span className={cn('text-xs font-medium lg:text-sm lg:font-normal', isCart && 'lg:inline-flex lg:items-center lg:gap-1 lg:text-xs lg:tracking-wide')}>
+              <span className="hidden lg:inline">Giỏ hàng </span>
+              <motion.span
+                animate={reducedMotion ? undefined : { opacity: 1 }}
+                initial={reducedMotion ? false : { opacity: 0.6 }}
+                className={isCart ? 'absolute right-1 top-0.5 grid size-4 place-items-center rounded-full bg-[rgb(var(--discovery-control))] text-[10px] font-semibold text-surface lg:static' : undefined}
+                key={cartBadgeText}
+                transition={{ duration: 0.2 }}
+              >
+                {isCart ? cartBadgeText : `(${cartBadgeText})`}
+              </motion.span>
+            </span>
+          </Link>
+          {user ? (
+            <Link
+              aria-label="Thông báo"
+              className={cn(headerIconButtonClassName, 'hidden lg:inline-flex')}
+              to={routes.notifications}
+            >
+              <Bell className="h-5 w-5" strokeWidth={1.7} />
+              {unreadNotificationCount > 0 ? (
+                <span aria-hidden="true" className={headerBadgeClassName}>
+                  {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
         </div>
       </div>
       <Drawer onClose={closeMobileNav} open={isMobileNavOpen} side="left" title="Fashion Shop">
         <nav>
           <ul className="space-y-4">
-            {navLinks.map((link) => (
+            {catalogNavigation.map((link) => (
               <li key={link.label}>
-                <NavLink
+                <Link
                   className="flex min-h-11 items-center border-b border-border py-3 text-base text-text-primary transition-colors hover:text-brand-primary"
                   onClick={closeMobileNav}
                   to={link.to}
                 >
                   {link.label}
-                </NavLink>
+                </Link>
               </li>
             ))}
             {user ? (
               <li>
-                <NavLink
+                <Link
                   className="flex min-h-11 items-center border-b border-border py-3 text-base text-text-primary transition-colors hover:text-brand-primary"
                   onClick={closeMobileNav}
                   to={routes.notifications}
                 >
                   Thông báo
-                </NavLink>
+                </Link>
               </li>
             ) : null}
             <li>
-              <NavLink
+              <Link
                 className="flex min-h-11 items-center border-b border-border py-3 text-base text-text-primary transition-colors hover:text-brand-primary"
                 onClick={closeMobileNav}
                 to={user ? routes.profile : routes.login}
               >
                 {user ? 'Tài khoản' : 'Đăng nhập'}
-              </NavLink>
+              </Link>
             </li>
             {user ? (
               <li>
@@ -298,6 +323,11 @@ export const Header = () => {
                 </button>
               </li>
             ) : null}
+            <li>
+              <Link className="flex min-h-11 items-center border-b border-border py-3 hover:text-brand-primary" onClick={closeMobileNav} to={routes.products}>
+                Tất cả sản phẩm
+              </Link>
+            </li>
           </ul>
         </nav>
       </Drawer>

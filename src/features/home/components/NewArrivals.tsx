@@ -1,5 +1,7 @@
+import { Link } from 'react-router-dom';
+
+import { routes } from '@/constants/routes';
 import { ProductGrid } from '@/shared/components/catalog/ProductGrid';
-import { Container } from '@/shared/components/layout/Container';
 import type { ProductSummary } from '@/shared/types/catalog.types';
 
 type NewArrivalsProps = {
@@ -7,16 +9,13 @@ type NewArrivalsProps = {
 };
 
 export const NewArrivals = ({ products }: NewArrivalsProps) => (
-  <section className="py-section">
-    <Container>
-      <div className="mb-20 text-center">
-        <h2 className="font-display text-[2rem] font-semibold leading-tight text-text-primary md:text-[2.5rem]">Sản phẩm mới</h2>
-        <div className="mx-auto mt-5 h-px w-20 bg-border" />
-        <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.22em] text-text-secondary">
-          Những thiết kế mới nhất vừa có mặt tại Fashion Shop
-        </p>
-      </div>
-      <ProductGrid products={products} />
-    </Container>
+  <section className="mx-auto max-w-[1440px] px-5 py-8 lg:px-8 lg:py-12">
+    <div className="mb-6 flex items-baseline justify-between gap-3 lg:mb-10">
+      <h2 className="text-xl font-semibold tracking-tight text-text-primary lg:text-2xl lg:font-light">Sản phẩm mới</h2>
+      <Link className="inline-flex min-h-11 shrink-0 items-center text-sm text-text-secondary underline underline-offset-4 hover:text-text-primary" to={routes.products}>
+        Xem tất cả
+      </Link>
+    </div>
+    <ProductGrid appearance="home" products={products} />
   </section>
 );

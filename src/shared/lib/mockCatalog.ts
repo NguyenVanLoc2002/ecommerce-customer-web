@@ -27,7 +27,6 @@ export const categories: Category[] = [
     description: 'Structured tailoring, fluid layers, and evening textures.',
     imageUrl: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=80',
     imageAlt: 'Editorial womenswear rack with structured tailoring',
-    itemCount: 18,
   },
   {
     id: 'cat-menswear',
@@ -36,7 +35,6 @@ export const categories: Category[] = [
     description: 'Soft tailoring and sharp essentials for daily uniform dressing.',
     imageUrl: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=80',
     imageAlt: 'Menswear rail with neutral tailoring',
-    itemCount: 14,
   },
   {
     id: 'cat-accessories',
@@ -45,7 +43,6 @@ export const categories: Category[] = [
     description: 'Leather goods, sculptural hardware, and polished finishing pieces.',
     imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=80',
     imageAlt: 'Luxury accessories styled on a soft neutral background',
-    itemCount: 9,
   },
 ];
 
@@ -83,6 +80,11 @@ const createVariants = (
     color,
     size: 'S',
     stock: 6,
+    status: 'ACTIVE',
+    attributes: [
+      { attributeId: `${baseId}-color`, attributeName: 'Màu sắc', attributeCode: 'COLOR', valueId: `${baseId}-color-${color}`, value: color, displayValue: color },
+      { attributeId: `${baseId}-size`, attributeName: 'Kích cỡ', attributeCode: 'SIZE', valueId: `${baseId}-size-S`, value: 'S', displayValue: 'S' },
+    ],
     price: prices[0],
     compareAtPrice: prices[1],
     swatch,
@@ -94,6 +96,11 @@ const createVariants = (
     color,
     size: 'M',
     stock: 4,
+    status: 'ACTIVE',
+    attributes: [
+      { attributeId: `${baseId}-color`, attributeName: 'Màu sắc', attributeCode: 'COLOR', valueId: `${baseId}-color-${color}`, value: color, displayValue: color },
+      { attributeId: `${baseId}-size`, attributeName: 'Kích cỡ', attributeCode: 'SIZE', valueId: `${baseId}-size-M`, value: 'M', displayValue: 'M' },
+    ],
     price: prices[0],
     compareAtPrice: prices[1],
     swatch,
@@ -105,6 +112,11 @@ const createVariants = (
     color,
     size: 'L',
     stock: 3,
+    status: 'ACTIVE',
+    attributes: [
+      { attributeId: `${baseId}-color`, attributeName: 'Màu sắc', attributeCode: 'COLOR', valueId: `${baseId}-color-${color}`, value: color, displayValue: color },
+      { attributeId: `${baseId}-size`, attributeName: 'Kích cỡ', attributeCode: 'SIZE', valueId: `${baseId}-size-L`, value: 'L', displayValue: 'L' },
+    ],
     price: prices[0],
     compareAtPrice: prices[1],
     swatch,

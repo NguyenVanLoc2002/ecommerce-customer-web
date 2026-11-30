@@ -6,6 +6,8 @@ export const REVIEW_STATUSES = {
   REJECTED: 'REJECTED',
 } as const;
 
+export type RatingCount = { rating: number; count: number };
+
 export type ReviewStatus = (typeof REVIEW_STATUSES)[keyof typeof REVIEW_STATUSES];
 
 export interface Review {

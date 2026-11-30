@@ -1,6 +1,9 @@
+const checkoutPreviews = ['checkout', 'preview'] as const;
+
 export const queryKeys = {
   auth: {
     me: ['auth', 'me'] as const,
+    sessions: ['auth', 'sessions'] as const,
   },
   addresses: {
     list: ['addresses', 'list'] as const,
@@ -23,13 +26,17 @@ export const queryKeys = {
   },
   checkout: {
     carriers: ['checkout', 'carriers'] as const,
-    preview: (payloadSignature: string) => ['checkout', 'preview', payloadSignature] as const,
+    previews: checkoutPreviews,
+    preview: (payloadSignature: string) => [...checkoutPreviews, payloadSignature] as const,
     voucher: (code: string, amount: number) => ['checkout', 'voucher', code, amount] as const,
     confirmation: ['checkout', 'confirmation'] as const,
   },
   orders: {
     list: ['orders', 'list'] as const,
     detail: (orderId: string) => ['orders', 'detail', orderId] as const,
+    lifecycle: (orderId: string) => ['orders', 'lifecycle', orderId] as const,
+    returns: (orderId: string) => ['orders', 'returns', orderId] as const,
+    returnDetail: (orderId: string, returnId: string) => ['orders', 'returns', orderId, returnId] as const,
   },
   reviews: {
     mine: ['reviews', 'mine'] as const,

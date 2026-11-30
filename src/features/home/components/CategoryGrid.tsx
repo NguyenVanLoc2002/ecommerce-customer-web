@@ -1,53 +1,59 @@
-import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 
 import { routes } from '@/constants/routes';
-import { Container } from '@/shared/components/layout/Container';
-import { SectionHeader } from '@/shared/components/layout/SectionHeader';
-import { motionPresets } from '@/shared/lib/motionPresets';
+import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import type { Category } from '@/shared/types/catalog.types';
 
 type CategoryGridProps = {
   categories: Category[];
 };
 
-export const CategoryGrid = ({ categories }: CategoryGridProps) => {
-  const reducedMotion = useReducedMotion();
-  const categoryItems = categories
-    .map((category) => ({
-      slug: category.slug,
-      name: category.name,
-      itemCount: category.itemCount,
-      imageUrl: category.imageUrl,
-      imageAlt: category.imageAlt,
-    }))
-    .slice(0, 4);
-
-  return (
-    <section className="py-section">
-      <Container className="space-y-14">
-        <SectionHeader action={<Link className="border-b border-text-primary pb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-text-primary transition-opacity hover:opacity-70" to={routes.products}>Xem tất cả</Link>} eyebrow="DANH MỤC" title="Khám phá theo phong cách" />
-        <motion.div className="grid grid-cols-2 gap-8 lg:grid-cols-4" {...motionPresets.staggerContainer(Boolean(reducedMotion), 0.06)}>
-          {categoryItems.map((category) => (
-            <motion.article className="group" key={category.slug} {...motionPresets.staggerItem(Boolean(reducedMotion))}>
-              <Link to={`${routes.products}?category=${category.slug}`}>
-                <div className="overflow-hidden bg-surface-muted">
+export const CategoryGrid = ({ categories }: CategoryGridProps) => (
+  <section className="bg-[rgb(var(--discovery-panel))] lg:bg-canvas">
+    <div className="mx-auto max-w-[1440px] px-5 py-8 lg:border-b lg:border-border lg:px-8 lg:py-12">
+      <h2 className="mb-5 text-xl font-semibold tracking-tight text-text-primary lg:mb-10 lg:text-2xl lg:font-light">
+        Tìm theo phong cách của bạn
+      </h2>
+      {categories.length === 0 ? (
+        <EmptyState
+          action={<Link className="underline underline-offset-4" to={routes.products}>Xem sản phẩm</Link>}
+          description="Danh mục sẽ xuất hiện tại đây khi cửa hàng có dữ liệu."
+          title="Chưa có danh mục"
+        />
+      ) : (
+        <div className="grid gap-5 md:grid-cols-3 lg:gap-6">
+          {categories.slice(0, 3).map((category) => (
+            <article className="min-w-0" key={category.id}>
+              <Link
+                aria-label={`Khám phá danh mục ${category.name}`}
+                className="group block overflow-hidden rounded bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 lg:rounded-none"
+                to={`${routes.products}?category=${encodeURIComponent(category.slug)}`}
+              >
+                <div className="aspect-[4/3] overflow-hidden bg-surface-soft lg:aspect-[3/4] lg:border lg:border-border">
                   <img
-                    alt={category.imageAlt}
-                    className="aspect-[4/5] h-full w-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.05]"
+                    alt=""
+                    className="h-full w-full object-cover object-top motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.02] lg:object-center"
                     height={1125}
                     loading="lazy"
+                    onError={(event) => { event.currentTarget.hidden = true; }}
                     src={category.imageUrl}
                     width={900}
                   />
                 </div>
-                <h3 className="mt-5 font-display text-xl font-semibold text-text-primary">{category.name}</h3>
-                <p className="mt-1 text-xs text-text-secondary">{category.itemCount} sản phẩm</p>
+                <div className="flex items-center justify-between gap-3 p-4 lg:px-0 lg:pb-0">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium uppercase tracking-widest text-text-secondary lg:hidden">Bộ sưu tập</p>
+                    <h3 className="break-words text-base font-semibold text-text-primary lg:text-lg lg:font-normal">{category.name}</h3>
+                  </div>
+                  <span className="shrink-0 text-sm font-medium text-text-primary group-hover:underline lg:font-normal lg:text-text-secondary">
+                    Khám phá <span aria-hidden="true">→</span>
+                  </span>
+                </div>
               </Link>
-            </motion.article>
+            </article>
           ))}
-        </motion.div>
-      </Container>
-    </section>
-  );
-};
+        </div>
+      )}
+    </div>
+  </section>
+);

@@ -4,9 +4,8 @@ export const voucherSchema = z.object({
   voucherCode: z
     .string()
     .trim()
-    .min(3, 'Enter a voucher code or leave this step empty.')
-    .max(32, 'Voucher codes must be shorter than 32 characters.'),
+    .min(1, 'Nhập mã ưu đãi hoặc tiếp tục không dùng mã.')
+    .max(100, 'Mã ưu đãi có tối đa 100 ký tự.'),
 });
 
 export type VoucherSchemaInput = z.infer<typeof voucherSchema>;
-

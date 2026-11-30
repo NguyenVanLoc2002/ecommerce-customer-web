@@ -1,6 +1,6 @@
 import { cn } from '@/shared/utils/cn';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'muted' | 'dark' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -9,6 +9,8 @@ const variantClasses: Record<ButtonVariant, string> = {
   secondary:
     'border border-brand-primary bg-transparent text-brand-primary hover:bg-brand-primary hover:text-white',
   ghost: 'border border-transparent bg-transparent text-text-primary hover:border-border hover:bg-surface-muted',
+  muted: 'border border-transparent bg-surface-soft text-text-primary hover:bg-surface-muted active:border-border',
+  dark: 'border border-text-primary bg-text-primary text-surface hover:bg-text-primary/90 active:bg-text-primary',
   danger: 'border border-danger bg-danger text-white hover:opacity-95',
 };
 

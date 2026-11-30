@@ -59,8 +59,8 @@ export const useCheckoutPreview = (payload: OrderPreviewInput | null, enabled = 
   }, [payloadSignature, previewEnabled, setOrderPreview, setPreviewError, setPreviewLoading, setPreviewRequestSignature]);
 
   useEffect(() => {
-    setPreviewLoading(previewQuery.isPending || previewQuery.isFetching);
-  }, [previewQuery.isFetching, previewQuery.isPending, setPreviewLoading]);
+    setPreviewLoading(previewEnabled && (previewQuery.isPending || previewQuery.isFetching));
+  }, [previewEnabled, previewQuery.isFetching, previewQuery.isPending, setPreviewLoading]);
 
   useEffect(() => {
     if (!previewQuery.isError) {
@@ -86,7 +86,7 @@ export const useCheckoutPreview = (payload: OrderPreviewInput | null, enabled = 
 
     setPreviewError(null);
     setOrderPreview(previewQuery.data);
-  }, [payloadSignature, previewQuery.data, setOrderPreview, setPreviewError]);
+  }, [payloadSignature, previewQuery.data, previewQuery.dataUpdatedAt, setOrderPreview, setPreviewError]);
 
   return previewQuery;
 };
@@ -181,57 +181,57 @@ export const useCheckoutPricing = (cart: CommerceCart | null | undefined) => {
 
     if (!hasCheckoutPreviewPrerequisites(shippingAddressId)) {
       return {
-        shippingFee: 'Select address',
-        discountTotal: 'Pending quote',
-        grandTotal: 'Pending quote',
+        shippingFee: 'Chọn địa chỉ',
+        discountTotal: 'Chờ báo giá',
+        grandTotal: 'Chờ báo giá',
       };
     }
 
     if (carriersQuery.isError) {
       return {
-        shippingFee: 'Carrier error',
-        discountTotal: 'Pending quote',
-        grandTotal: 'Pending quote',
+        shippingFee: 'Lỗi vận chuyển',
+        discountTotal: 'Chờ báo giá',
+        grandTotal: 'Chờ báo giá',
       };
     }
 
     if (carrierSelectionRequired && !selectedCarrierId) {
       return {
-        shippingFee: 'Select carrier',
-        discountTotal: 'Pending quote',
-        grandTotal: 'Pending quote',
+        shippingFee: 'Chọn đơn vị vận chuyển',
+        discountTotal: 'Chờ báo giá',
+        grandTotal: 'Chờ báo giá',
       };
     }
 
     if (carrierSelectionError) {
       return {
-        shippingFee: 'Carrier unavailable',
-        discountTotal: 'Pending quote',
-        grandTotal: 'Pending quote',
+        shippingFee: 'Đơn vị vận chuyển không khả dụng',
+        discountTotal: 'Chờ báo giá',
+        grandTotal: 'Chờ báo giá',
       };
     }
 
     if (previewError) {
       return {
-        shippingFee: 'Quote failed',
-        discountTotal: 'Pending quote',
-        grandTotal: 'Pending quote',
+        shippingFee: 'Chưa tính được phí',
+        discountTotal: 'Chờ báo giá',
+        grandTotal: 'Chờ báo giá',
       };
     }
 
     if ((previewLoading || previewQuery.isFetching) && !orderPreview) {
       return {
-        shippingFee: 'Refreshing quote',
-        discountTotal: 'Refreshing quote',
-        grandTotal: 'Refreshing quote',
+        shippingFee: 'Đang tính lại',
+        discountTotal: 'Đang tính lại',
+        grandTotal: 'Đang tính lại',
       };
     }
 
     if (!orderPreview) {
       return {
-        shippingFee: 'Pending quote',
-        discountTotal: 'Pending quote',
-        grandTotal: 'Pending quote',
+        shippingFee: 'Chờ báo giá',
+        discountTotal: 'Chờ báo giá',
+        grandTotal: 'Chờ báo giá',
       };
     }
 

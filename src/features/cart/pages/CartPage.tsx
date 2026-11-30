@@ -1,14 +1,17 @@
 import { useState } from 'react';
+import { ArrowLeft, ShoppingBag, Truck } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
+import { isCartStockConflict } from '@/features/cart/lib/cartErrors';
+import { CartVoucher } from '@/features/cart/components/CartVoucher';
+import { useCartVoucher } from '@/features/cart/hooks/useCartVoucher';
 import { StaleCartBanner } from '@/features/cart/components/StaleCartBanner';
 import { useCart, useClearCart, useRemoveCartItem, useUpdateCartItemQuantity } from '@/features/cart/hooks/useCart';
 import { CartItemCard } from '@/shared/components/commerce/CartItemCard';
-import { CartSummary } from '@/shared/components/commerce/CartSummary';
-import { EmptyState } from '@/shared/components/feedback/EmptyState';
+import { ShoppingBagSummary } from '@/features/cart/components/ShoppingBagSummary';
 import { ErrorCard } from '@/shared/components/feedback/ErrorCard';
-import { LoadingOverlay } from '@/shared/components/feedback/LoadingOverlay';
+import { CartSkeleton } from '@/features/cart/components/CartSkeleton';
 import { Container } from '@/shared/components/layout/Container';
 import { ConfirmDialog } from '@/shared/components/overlays/ConfirmDialog';
 import { PageSEO } from '@/shared/components/seo/PageSEO';
@@ -28,56 +31,86 @@ export const CartPage = () => {
   const clearCart = useClearCart();
 
   const cart = cartQuery.data;
+  const mutationPending = updateQuantity.isPending || removeItem.isPending || clearCart.isPending || cartQuery.isFetching;
+
+  const voucher = useCartVoucher(cart, mutationPending);
+  const freeShipping = voucher.checking ? undefined : voucher.preview?.freeShipping ?? cart?.freeShipping;
+
+  const handleMutationError = (error: unknown, title: string) => {
+    if (isAuthenticationError(error)) {
+      addToast({
+        tone: 'info',
+        title: 'Phiên đăng nhập đã hết hạn',
+        description: 'Đăng nhập lại để tiếp tục cập nhật giỏ hàng.',
+      });
+      navigate(routePaths.loginRedirect(location.pathname + location.search));
+      return;
+    }
+
+    addToast({
+      tone: 'danger',
+      title,
+      description: error instanceof Error ? error.message : 'Vui lòng thử lại.',
+    });
+  };
 
   return (
     <>
-      <PageSEO description="Review items, resolve stock changes, and continue into the checkout flow." noIndex path={routes.cart} title="Cart" />
-      <Container className="space-y-8 pb-16 pt-28 md:space-y-10 md:pb-20 md:pt-32">
-        <div className="flex flex-col gap-4 border-b border-border pb-8 md:flex-row md:items-end md:justify-between">
+      <PageSEO description="Xem lại sản phẩm và biến thể trong giỏ hàng trước khi tiếp tục thanh toán." noIndex path={routes.cart} title="Giỏ hàng" />
+      <Container className="space-y-4 pb-14 pt-[72px] lg:space-y-12 lg:pb-20 lg:pt-32">
+        <header className="lg:border-b lg:border-border lg:pb-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-primary">Your selection</p>
-            <h1 className="mt-3 text-3xl font-semibold leading-tight text-text-primary md:text-4xl">Shopping bag</h1>
-            <p aria-live="polite" className="mt-3 text-sm text-text-secondary">
-              {cart?.totalItems ?? 0} {cart?.totalItems === 1 ? 'item' : 'items'}
-            </p>
+            <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-text-secondary">
+              <Link className="hover:text-text-primary hover:underline" to={routes.home}>Trang chủ</Link>
+              <span aria-hidden="true" className="text-outline">/</span>
+              <span aria-current="page" className="font-semibold text-text-primary">Giỏ hàng</span>
+              {cart ? <span aria-hidden="true" className="ml-1 lg:hidden">({cart.totalItems} sản phẩm)</span> : null}
+            </nav>
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h1 className="text-xl font-bold leading-tight text-text-primary lg:text-[30px] lg:font-normal">Túi đồ của bạn</h1>
+              {freeShipping?.enabled && freeShipping.qualified ? (
+                <span className="ml-auto inline-flex items-center gap-1 rounded bg-brand-subtle px-2 py-1 text-xs font-medium text-text-secondary lg:hidden">
+                  <Truck aria-hidden="true" className="size-3.5" /> Miễn phí vận chuyển
+                </span>
+              ) : null}
+              {cart || cartQuery.isLoading ? (
+                <p aria-live="polite" className="sr-only text-text-secondary lg:not-sr-only lg:text-base">
+                  ({cart ? `${cart.totalItems} sản phẩm` : 'Đang tải…'})
+                </p>
+              ) : null}
+            </div>
           </div>
-          {cart && cart.items.length > 0 ? (
-            <button
-              className="text-left text-[11px] font-bold uppercase tracking-[0.18em] text-text-secondary underline decoration-border underline-offset-4 transition-colors hover:text-text-primary hover:decoration-text-primary"
-              onClick={() => setConfirmOpen(true)}
-              type="button"
-            >
-              Clear bag
-            </button>
-          ) : null}
-        </div>
+        </header>
 
-        {cartQuery.isLoading ? <LoadingOverlay className="min-h-[320px] border-border bg-surface-muted/55" inline label="Loading your bag..." /> : null}
+        {cartQuery.isLoading ? <CartSkeleton /> : null}
         {cartQuery.isError ? (
           <ErrorCard
-            action={<Button onClick={() => void cartQuery.refetch()}>Try again</Button>}
+            action={<Button onClick={() => void cartQuery.refetch()}>Thử tải lại</Button>}
             className="border-border bg-surface"
-            description="The current cart could not be loaded from the storefront service."
-            title="Bag loading failed"
+            description="Không thể tải giỏ hàng lúc này. Vui lòng thử lại."
+            title="Tải giỏ hàng không thành công"
           />
         ) : null}
         {cart && cart.items.length === 0 ? (
-          <EmptyState
-            action={
-              <Link className={buttonStyles({})} to={routes.products}>
-                Continue exploring
-              </Link>
-            }
-            className="border-border bg-surface px-6 py-16"
-            description="Curate your next edit from the collection and return here when you're ready to review it."
-            title="Your bag is empty."
-          />
+          <section className="rounded-feature bg-surface px-6 py-14 text-center shadow-subtle lg:rounded-chip lg:py-16">
+            <span className="mx-auto grid size-12 place-items-center rounded-full bg-[rgb(var(--discovery-panel))] text-text-secondary">
+              <ShoppingBag aria-hidden="true" className="size-6" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold">Túi đồ của bạn đang trống</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-text-secondary">
+              Hãy khám phá bộ sưu tập mới nhất để tìm trang phục phù hợp.
+            </p>
+            <Link className={buttonStyles({ variant: 'ghost', className: 'mt-4 border-border uppercase' })} to={routes.products}>
+              Khám phá bộ sưu tập
+            </Link>
+          </section>
         ) : null}
+
         {cart && cart.items.length > 0 ? (
-          <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <section className="space-y-6">
+          <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,2.16fr)_minmax(320px,1fr)] lg:gap-x-14 lg:gap-y-8">
+            <section aria-label="Sản phẩm trong giỏ hàng" className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1 lg:space-y-8">
               {cart.staleItemCount > 0 ? <StaleCartBanner count={cart.staleItemCount} /> : null}
-              <div className="space-y-6">
+              <div className="space-y-3 lg:space-y-8">
                 {cart.items.map((item) => (
                   <CartItemCard
                     item={item}
@@ -86,22 +119,18 @@ export const CartPage = () => {
                       updateQuantity.mutate(
                         { itemId: item.id, quantity },
                         {
-                          onError: (error) => {
-                            if (isAuthenticationError(error)) {
-                              addToast({
-                                tone: 'info',
-                                title: 'Please sign in to continue',
-                                description: 'Sign in again to keep editing your bag.',
-                              });
-                              navigate(routePaths.loginRedirect(location.pathname + location.search));
-                              return;
-                            }
-
+                          onSuccess: () => {
                             addToast({
-                              tone: 'danger',
-                              title: 'Quantity update failed',
-                              description: error instanceof Error ? error.message : 'Try again.',
+                              tone: 'success',
+                              title: 'Đã cập nhật số lượng',
+                              description: item.productName,
                             });
+                          },
+                          onError: (error) => {
+                            if (isCartStockConflict(error)) {
+                              void cartQuery.refetch();
+                            }
+                            handleMutationError(error, 'Không thể cập nhật số lượng');
                           },
                         },
                       );
@@ -111,58 +140,54 @@ export const CartPage = () => {
                         onSuccess: () => {
                           addToast({
                             tone: 'success',
-                            title: 'Item removed',
-                            description: `${item.productName} was removed from the bag.`,
+                            title: 'Đã xóa sản phẩm',
+                            description: item.productName,
                           });
                         },
+                        onError: (error) => handleMutationError(error, 'Không thể xóa sản phẩm'),
                       })
                     }
-                    updating={updateQuantity.isPending || removeItem.isPending}
+                    updating={mutationPending}
                   />
                 ))}
               </div>
             </section>
-            <CartSummary
-              description="Shipping and taxes are finalized during checkout review."
-              eyebrow="Summary"
-              footer={
-                <div className="space-y-3">
-                  <Button
-                    disabled={cart.staleItemCount > 0}
-                    fullWidth
-                    onClick={() => navigate(routes.checkoutAddress)}
-                    size="lg"
-                  >
-                    Continue to checkout
-                  </Button>
-                  <Link className={buttonStyles({ fullWidth: true, variant: 'ghost' })} to={routes.products}>
-                    Continue exploring
-                  </Link>
-                </div>
-              }
-              supplementary={
-                <div className="space-y-4 text-sm text-text-secondary">
-                  <div className="flex items-start justify-between gap-4">
-                    <span className="uppercase tracking-[0.12em]">Items</span>
-                    <span className="text-text-primary">{cart.totalItems}</span>
-                  </div>
-                  <div className="flex items-start justify-between gap-4">
-                    <span className="uppercase tracking-[0.12em]">Voucher preview</span>
-                    <span className="text-text-primary">Apply in checkout</span>
-                  </div>
-                </div>
-              }
-              title="Order value"
-              totals={cart}
-              variant="cart"
+
+            <CartVoucher {...voucher} disabled={mutationPending || cart.staleItemCount > 0} />
+            <ShoppingBagSummary
+              freeShipping={freeShipping}
+              hasStaleItems={cart.staleItemCount > 0}
+              isUpdating={mutationPending || voucher.checking}
+              onCheckout={() => navigate(routes.checkoutAddress, voucher.code
+                ? { state: { cartVoucherCode: voucher.preview?.isApplicable ? voucher.preview.code : null } }
+                : undefined)}
+              subtotal={cart.subTotal}
+              vatSummary={cart.vatSummary}
             />
+            <div className="flex flex-col items-center lg:col-start-1 lg:row-start-2 lg:flex-row lg:justify-between lg:gap-4 lg:border-t lg:border-border lg:pt-4">
+              <Link className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary lg:uppercase lg:tracking-wide lg:text-text-primary" to={routes.products}>
+                <ArrowLeft aria-hidden="true" className="size-4" />
+                <span className="lg:hidden">Tiếp tục mua sắm</span>
+                <span className="hidden lg:inline">Tiếp tục xem sản phẩm</span>
+              </Link>
+              <button
+                className="inline-flex min-h-11 items-center text-xs text-text-secondary underline decoration-border underline-offset-4 transition-colors hover:text-text-primary hover:decoration-text-primary disabled:cursor-not-allowed disabled:opacity-50 lg:uppercase lg:tracking-wide"
+                disabled={mutationPending}
+                onClick={() => setConfirmOpen(true)}
+                type="button"
+              >
+                Xóa toàn bộ túi đồ
+              </button>
+            </div>
           </div>
         ) : null}
       </Container>
+
       <ConfirmDialog
-        cancelLabel="Keep bag"
-        confirmLabel={clearCart.isPending ? 'Clearing...' : 'Clear bag'}
-        description="This removes every item from the current cart snapshot."
+        cancelLabel="Giữ lại"
+        confirmLabel={clearCart.isPending ? 'Đang xóa…' : 'Xóa giỏ hàng'}
+        confirmLoading={clearCart.isPending}
+        description="Thao tác này sẽ xóa tất cả sản phẩm khỏi giỏ hàng."
         onClose={() => setConfirmOpen(false)}
         onConfirm={() =>
           clearCart.mutate(undefined, {
@@ -170,14 +195,15 @@ export const CartPage = () => {
               setConfirmOpen(false);
               addToast({
                 tone: 'success',
-                title: 'Bag cleared',
-                description: 'Your bag is ready for a new edit.',
+                title: 'Đã xóa giỏ hàng',
+                description: 'Bạn có thể tiếp tục chọn sản phẩm.',
               });
             },
+            onError: (error) => handleMutationError(error, 'Không thể xóa giỏ hàng'),
           })
         }
         open={confirmOpen}
-        title="Clear this bag?"
+        title="Xóa toàn bộ giỏ hàng?"
       />
     </>
   );
