@@ -1,0 +1,143 @@
+name: Customer CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CUSTOMER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  CI: 'true'
+
+jobs:
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CUSTOMER_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global npm@11.19.1
+      - id: install
+        run: npm ci
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:e2e:check
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+
+  browser-mocked:
+    name: Chromium mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CUSTOMER_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global npm@11.19.1 && npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: node ci/verify-browser.mjs
+      - run: bash ci/e2e.sh mocked
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: customer-mocked-${{ env.CUSTOMER_SHA }}
+          path: ci-results/mocked/
+          retention-days: 3
+
+  browser-live:
+    name: Chromium live purchase
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CUSTOMER_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm install --global npm@11.19.1 && npm ci
+      - name: Reject missing fixture before Playwright starts
+        run: |
+          set +e
+          output=$(bash ci/e2e.sh live 2>&1)
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          test "$status" -eq 1
+          [[ "$output" == 'Missing live fixture variables: '* ]]
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: node ci/verify-browser.mjs
+      - name: Fetch and build pinned public dependencies
+        run: |
+          set -euo pipefail
+          source ci/live-versions.env
+          for repo in backend admin-web; do
+            sha=$BACKEND_SHA
+            if [[ "$repo" == admin-web ]]; then sha=$ADMIN_SHA; fi
+            checkout="$RUNNER_TEMP/ecommerce-$repo"
+            git init "$checkout"
+            git -C "$checkout" fetch --depth=1 "https://github.com/NguyenVanLoc2002/ecommerce-$repo.git" "$sha"
+            git -C "$checkout" checkout --detach FETCH_HEAD
+            test "$(git -C "$checkout" rev-parse HEAD)" = "$sha"
+          done
+          cd "$RUNNER_TEMP/ecommerce-backend"
+          bash ./mvnw -B -DskipTests package
+      - run: bash ci/live-stack.sh "$RUNNER_TEMP/ecommerce-backend" "$RUNNER_TEMP/ecommerce-admin-web"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: customer-live-${{ env.CUSTOMER_SHA }}
+          path: |
+            ci-results/live/
+            ci-results/live-stack/manifest.txt
+          retention-days: 3
+
+  image:
+    name: SPA image and HTTP smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CUSTOMER_SHA }}
+          persist-credentials: false
+      - run: bash ci/smoke-image.sh
+
+  customer-ci:
+    name: customer-ci
+    runs-on: ubuntu-24.04
+    if: ${{ always() }}
+    needs: [frontend, browser-mocked, browser-live, image]
+    env:
+      FRONTEND: ${{ needs.frontend.result }}
+      MOCKED: ${{ needs.browser-mocked.result }}
+      LIVE: ${{ needs.browser-live.result }}
+      IMAGE: ${{ needs.image.result }}
+    steps:
+      - run: |
+          printf 'frontend=%s mocked=%s live=%s image=%s\n' "$FRONTEND" "$MOCKED" "$LIVE" "$IMAGE"
+          [[ "$FRONTEND $MOCKED $LIVE $IMAGE" == 'success success success success' ]]
