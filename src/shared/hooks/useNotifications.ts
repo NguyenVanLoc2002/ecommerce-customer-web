@@ -1,26 +1,29 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
 import { queryKeys } from '@/constants/queryKeys';
 import { notificationService } from '@/shared/services/notificationService';
 import { useAuthStore } from '@/shared/stores/authStore';
+import type { PagedResponse } from '@/shared/types/api.types';
 import type { Notification, UnreadCountResponse } from '@/shared/types/notification.types';
 
-type NotificationListCache = {
-  items: Notification[];
-  page: number;
-  size: number;
-  totalItems: number;
-  totalPages: number;
-  hasNext: boolean;
-  hasPrevious: boolean;
+type NotificationListCache = InfiniteData<PagedResponse<Notification>, number>;
+
+const updateNotifications = (
+  cache: NotificationListCache | undefined,
+  update: (notification: Notification) => Notification,
+) => cache && {
+  ...cache,
+  pages: cache.pages.map((page) => ({ ...page, items: page.items.map(update) })),
 };
 
 export const useNotifications = () => {
   const user = useAuthStore((state) => state.user);
 
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: queryKeys.notifications.list,
-    queryFn: notificationService.getNotifications,
+    queryFn: ({ pageParam, signal }) => notificationService.getNotifications(pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => lastPage.hasNext ? lastPage.page + 1 : undefined,
     enabled: Boolean(user),
   });
 };
@@ -47,19 +50,15 @@ export const useMarkNotificationRead = () => {
 
       const previousNotifications = queryClient.getQueryData<NotificationListCache>(queryKeys.notifications.list);
       const previousUnreadCount = queryClient.getQueryData<UnreadCountResponse>(queryKeys.notifications.unreadCount);
-      const target = previousNotifications?.items.find((notification) => notification.id === notificationId);
+      const target = previousNotifications?.pages.flatMap(({ items }) => items).find(({ id }) => id === notificationId);
 
       if (previousNotifications && target && !target.read) {
-        const nextNotifications = previousNotifications.items.map((notification) =>
-          notification.id === notificationId
-            ? { ...notification, read: true, status: 'READ' as const, readAt: new Date().toISOString() }
-            : notification,
+        const readAt = new Date().toISOString();
+        queryClient.setQueryData<NotificationListCache>(queryKeys.notifications.list, (cache) =>
+          updateNotifications(cache, (notification) => notification.id === notificationId
+            ? { ...notification, read: true, status: 'READ', readAt }
+            : notification),
         );
-
-        queryClient.setQueryData(queryKeys.notifications.list, {
-          ...previousNotifications,
-          items: nextNotifications,
-        });
         if (previousUnreadCount) {
           queryClient.setQueryData<UnreadCountResponse>(queryKeys.notifications.unreadCount, {
             count: Math.max(previousUnreadCount.count - 1, 0),
@@ -81,11 +80,12 @@ export const useMarkNotificationRead = () => {
         queryClient.setQueryData(queryKeys.notifications.unreadCount, context.previousUnreadCount);
       }
     },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.notifications.list }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount }),
-      ]),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<NotificationListCache>(queryKeys.notifications.list, (cache) =>
+        updateNotifications(cache, (notification) => notification.id === updated.id ? updated : notification),
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount }),
   });
 };
 
@@ -103,17 +103,10 @@ export const useMarkAllNotificationsRead = () => {
 
       if (previousNotifications) {
         const readAt = new Date().toISOString();
-        queryClient.setQueryData(
-          queryKeys.notifications.list,
-          {
-            ...previousNotifications,
-            items: previousNotifications.items.map((notification) => ({
-              ...notification,
-              read: true,
-              status: 'READ' as const,
-              readAt: notification.readAt ?? readAt,
-            })),
-          },
+        queryClient.setQueryData<NotificationListCache>(queryKeys.notifications.list, (cache) =>
+          updateNotifications(cache, (notification) => notification.read
+            ? notification
+            : { ...notification, read: true, status: 'READ', readAt }),
         );
       }
 
@@ -135,10 +128,6 @@ export const useMarkAllNotificationsRead = () => {
         queryClient.setQueryData(queryKeys.notifications.unreadCount, context.previousUnreadCount);
       }
     },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.notifications.list }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount }),
-      ]),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount }),
   });
 };

@@ -2,7 +2,7 @@ import { ArrowLeft, UserRound } from 'lucide-react';
 import { Link, NavLink, Outlet, useSearchParams } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
-import './authLayout.css';
+import './storefrontFont.css';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center px-2 text-sm underline-offset-8 hover:underline ${isActive ? 'font-semibold underline' : 'text-text-secondary'}`;
@@ -12,7 +12,7 @@ export const AuthLayout = () => {
   const redirect = searchParams.get('redirect') ?? undefined;
 
   return (
-    <div className="auth-shell flex min-h-screen flex-col bg-canvas">
+    <div className="auth-shell storefront-font flex min-h-screen flex-col bg-canvas">
       <header className="border-b border-surface-muted bg-canvas">
         <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-3 px-4 sm:min-h-20 sm:px-6 lg:px-12">
           <Link aria-label="FASHION SHOP" className="inline-flex min-h-11 flex-col justify-center hover:text-brand-primary" to={routes.home}>
