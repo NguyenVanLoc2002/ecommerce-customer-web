@@ -763,7 +763,7 @@ export const mockCommerce = {
 
     return normalizeAddress(address);
   },
-  async createAddress(payload: CreateAddressRequest) {
+  async createAddress(payload: Omit<CreateAddressRequest, 'provinceCode' | 'wardCode'> & Pick<Address, 'ward' | 'district' | 'city'>) {
     const storage = readStorage();
     const userId = getCurrentUserId();
     const userState = ensureUserState(userId, storage);
