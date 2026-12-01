@@ -136,6 +136,59 @@ test('renders loading, retry and empty states', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Đánh dấu đã đọc tất cả' })).toBeDisabled();
 });
 
+test('retries the next page, applies active filters and marks rows from older pages', async ({ page }) => {
+  await loadSession(page);
+  const recent = initialNotifications.filter(({ type }) => type !== 'VOUCHER_RECEIVED');
+  const older = notification('older-voucher', 'VOUCHER_RECEIVED', 'Ưu đãi trước đây', 'Ưu đãi dành riêng cho bạn.', 'VOUCHER', 'voucher-2');
+  let olderRead = false;
+  let attempts = 0;
+  let allowNextPage = false;
+  let firstPageRequests = 0;
+
+  await page.route('**/api/v1/notifications?*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get('size')).toBe('20');
+    expect(params.get('sort')).toBe('createdAt,desc');
+    if (params.get('page') === '0') {
+      firstPageRequests += 1;
+      return ok(route, { items: recent, page: 0, size: 20, totalItems: 21, totalPages: 2, hasNext: true, hasPrevious: false });
+    }
+    expect(params.get('page')).toBe('1');
+    attempts += 1;
+    return allowNextPage
+      ? ok(route, { items: [{ ...older, read: olderRead }], page: 1, size: 20, totalItems: 21, totalPages: 2, hasNext: false, hasPrevious: true })
+      : fail(route);
+  });
+  await page.route('**/api/v1/notifications/unread-count', (route) => ok(route, { count: olderRead ? 3 : 4 }));
+  await page.route('**/api/v1/notifications/older-voucher/read', (route) => {
+    expect(route.request().method()).toBe('PATCH');
+    olderRead = true;
+    return ok(route, { ...older, read: true, readAt: now });
+  });
+
+  await page.goto('/notifications');
+  await expect(page.getByRole('article')).toHaveCount(recent.length);
+  await page.getByRole('button', { name: 'Tải thêm thông báo' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Không thể tải thêm thông báo.');
+  await expect(page.getByRole('article')).toHaveCount(recent.length);
+
+  await page.getByRole('button', { name: 'Khuyến mãi', exact: true }).click();
+  await expect(page.getByText('Hãy tải thêm thông báo hoặc thử bộ lọc khác.')).toBeVisible();
+  allowNextPage = true;
+  await page.getByRole('button', { name: 'Thử tải lại' }).click();
+  const row = page.getByRole('article').filter({ hasText: older.title });
+  await expect(row).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tải thêm thông báo' })).toHaveCount(0);
+  const pageAttempts = attempts;
+
+  await row.getByRole('button', { name: 'Đánh dấu đã đọc' }).click();
+  await expect(row.getByText('Đã đọc', { exact: true })).toBeVisible();
+  await expect(page.getByText('Đã đánh dấu thông báo là đã đọc.')).toBeVisible();
+  await expect(page.locator('label').filter({ hasText: 'Chỉ hiện chưa đọc' })).toContainText('3');
+  expect(firstPageRequests).toBe(1);
+  expect(attempts).toBe(pageAttempts);
+});
+
 test('uses supported reference IDs and preserves the order page fallback for missing records', async ({ page }) => {
   await loadSession(page);
   await mockNotifications(page);
@@ -179,10 +232,27 @@ for (const [name, width] of [['desktop', 1280], ['mobile', 390]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await loadSession(page);
     await mockNotifications(page);
+    let shipmentRequests = 0;
+    await page.route('**/api/v1/shipments/order/' + orderId, (route) => {
+      shipmentRequests += 1;
+      return ok(route, {
+        orderId, orderCode: 'FS-89421', carrier: 'GHTK', status: 'OUT_FOR_DELIVERY',
+        estimatedDeliveryDate: '2026-11-26T11:00:00Z', trackingNumber: 'GHTK-89421',
+      });
+    });
     await page.goto('/notifications');
     await expect(page.getByRole('article')).toHaveCount(initialNotifications.length);
+    const summary = page.getByRole('complementary', { name: 'Theo dõi vận chuyển' });
+    if (name === 'desktop') {
+      await expect(summary).toContainText('Đang giao hàng');
+      await expect(summary).toContainText('GHTK-89421');
+      await expect(summary.getByRole('link')).toHaveAttribute('href', '/orders/' + orderId + '/tracking');
+    } else {
+      await expect(summary).toHaveCount(0);
+    }
     await assertNoOverflow(page);
     await evidence(page, 'notifications-' + name);
+    expect(shipmentRequests).toBe(name === 'desktop' ? 1 : 0);
     await page.route('**/api/v1/auth/refresh-token', (route) => fail(route, 401));
     await page.goto('/404');
     await expect(page.getByRole('heading', { name: /Không tìm thấy trang|Trang bạn tìm kiếm/ })).toBeVisible();

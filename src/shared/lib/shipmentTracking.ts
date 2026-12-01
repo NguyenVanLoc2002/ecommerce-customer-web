@@ -1,5 +1,13 @@
 import { SHIPMENT_STATUSES, type Shipment, type ShipmentAttention, type ShipmentEvent, type ShipmentStatus } from '@/shared/types/shipment.types';
 
+export const shipmentProgressSteps: readonly ShipmentStatus[] = [
+  SHIPMENT_STATUSES.PENDING,
+  SHIPMENT_STATUSES.PICKING,
+  SHIPMENT_STATUSES.IN_TRANSIT,
+  SHIPMENT_STATUSES.OUT_FOR_DELIVERY,
+  SHIPMENT_STATUSES.DELIVERED,
+];
+
 export const shipmentStatusLabels: Record<ShipmentStatus, string> = {
   PENDING: 'Chờ lấy hàng',
   PICKING: 'Đang lấy hàng',

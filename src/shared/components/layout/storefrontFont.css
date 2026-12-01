@@ -1,15 +1,16 @@
 /* Be Vietnam Pro, Latin and Vietnamese subsets from @fontsource/be-vietnam-pro 5.3.0. */
 
-.auth-shell {
-  font-family: 'Be Vietnam Pro Auth', 'Be Vietnam Pro', sans-serif;
+.storefront-font {
+  font-family: 'Be Vietnam Pro Local', 'Be Vietnam Pro', sans-serif;
 }
 
-.auth-shell h1 {
+.auth-shell.storefront-font h1,
+.storefront-font:not(.auth-shell) :is(h1, h2, h3, h4) {
   font-family: inherit;
 }
 
 @font-face {
-  font-family: 'Be Vietnam Pro Auth';
+  font-family: 'Be Vietnam Pro Local';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
@@ -18,7 +19,7 @@
 }
 
 @font-face {
-  font-family: 'Be Vietnam Pro Auth';
+  font-family: 'Be Vietnam Pro Local';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
@@ -27,7 +28,7 @@
 }
 
 @font-face {
-  font-family: 'Be Vietnam Pro Auth';
+  font-family: 'Be Vietnam Pro Local';
   font-style: normal;
   font-display: swap;
   font-weight: 500;
@@ -36,7 +37,7 @@
 }
 
 @font-face {
-  font-family: 'Be Vietnam Pro Auth';
+  font-family: 'Be Vietnam Pro Local';
   font-style: normal;
   font-display: swap;
   font-weight: 500;
@@ -45,7 +46,7 @@
 }
 
 @font-face {
-  font-family: 'Be Vietnam Pro Auth';
+  font-family: 'Be Vietnam Pro Local';
   font-style: normal;
   font-display: swap;
   font-weight: 600;
@@ -54,7 +55,7 @@
 }
 
 @font-face {
-  font-family: 'Be Vietnam Pro Auth';
+  font-family: 'Be Vietnam Pro Local';
   font-style: normal;
   font-display: swap;
   font-weight: 600;

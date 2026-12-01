@@ -1,25 +1,17 @@
-import { shipmentStatusLabels } from '@/shared/lib/shipmentTracking';
+import { shipmentProgressSteps, shipmentStatusLabels } from '@/shared/lib/shipmentTracking';
 import { cn } from '@/shared/utils/cn';
-import { SHIPMENT_STATUSES, type ShipmentStatus } from '@/shared/types/shipment.types';
+import type { ShipmentStatus } from '@/shared/types/shipment.types';
 
 type ShipmentProgressBarProps = {
   status: ShipmentStatus;
 };
 
-const steps: ShipmentStatus[] = [
-  SHIPMENT_STATUSES.PENDING,
-  SHIPMENT_STATUSES.PICKING,
-  SHIPMENT_STATUSES.IN_TRANSIT,
-  SHIPMENT_STATUSES.OUT_FOR_DELIVERY,
-  SHIPMENT_STATUSES.DELIVERED,
-];
-
 export const ShipmentProgressBar = ({ status }: ShipmentProgressBarProps) => {
-  const activeIndex = steps.indexOf(status);
+  const activeIndex = shipmentProgressSteps.indexOf(status);
 
   return (
     <ol className="grid gap-4 md:grid-cols-5">
-      {steps.map((step, index) => {
+      {shipmentProgressSteps.map((step, index) => {
         const complete = index <= activeIndex;
 
         return (
