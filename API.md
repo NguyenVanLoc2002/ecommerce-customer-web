@@ -229,6 +229,7 @@ Rules:
   - `status`, `roles`
   - `customerId`, `gender`, `birthDate`, `avatarUrl`, `loyaltyPoints`
   - `emailVerified` when supported by the Backend
+  - `membership` includes `availablePoints`, `qualifyingPoints`, `tier`, `nextTier`, `pointsToNextTier`, and `progressPercent`. Older backends omit it. `loyaltyPoints` is the compatibility field for available points.
   - `createdAt`
 
 ### `PATCH /me`
@@ -242,9 +243,11 @@ Rules:
 
 Address shape:
 - `id`, `receiverName`, `phoneNumber`
-- `streetAddress`, `ward`, `district`, `city`, `postalCode`
+- `streetAddress`, `provinceCode`, `wardCode`, `ward`, `city`, `postalCode`
+- Legacy addresses can have `district` and omit the codes.
 - `addressType`, `isDefault`, `label`, `fullAddress`
 - `createdAt`
+- `isDefault` is the persisted default flag. The legacy response key `default` mirrors it. Use `isDefault` in requests.
 
 ### `GET /addresses`
 - Access: authenticated
@@ -259,14 +262,15 @@ Address shape:
 - Access: authenticated
 - Status: `201 Created`
 - Request:
-  - `receiverName`, `phoneNumber`, `streetAddress`, `ward`, `district`, `city`, `addressType` required
+  - `receiverName`, `phoneNumber`, `streetAddress`, `provinceCode`, `wardCode`, `addressType` required
+  - Read the province and ward choices from `GET /locations/provinces` and `GET /locations/provinces/{provinceCode}/wards`. Send the codes as strings with leading zeros. Backend resolves and validates the names.
   - `postalCode`, `isDefault`, `label` optional
-- Maximum lengths: receiver name 100, street 255, ward/district/city 100, postal code 20, label 50. Phone uses `@PhoneNumber`. Address type is `SHIPPING`, `BILLING` or `BOTH`.
+- Maximum lengths: receiver name 100, street 255, postal code 20, label 50. Phone uses `@PhoneNumber`. Address type is `SHIPPING`, `BILLING` or `BOTH`.
 - Response: `ApiResponse<AddressResponse>`
 
 ### `PATCH /addresses/{id}`
 - Access: authenticated
-- Request: partial update of address fields
+- Request: partial update of address fields. Send both codes to change location, or omit both to preserve it.
 - Response: `ApiResponse<AddressResponse>`
 
 ### `DELETE /addresses/{id}`

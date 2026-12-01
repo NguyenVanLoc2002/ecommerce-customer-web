@@ -25,3 +25,9 @@
     scroll-padding-block: 5.5rem;
   }
 }
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  html:has(.account-settings) {
+    scroll-padding-block: 5.5rem;
+  }
+}

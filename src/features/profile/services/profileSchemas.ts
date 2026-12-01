@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
+import { latestBirthDate } from '@/features/profile/lib/birthDate';
 import { GENDERS } from '@/shared/types/profile.types';
 
-const optionalDate = z
-  .string()
-  .max(10, 'Use the date picker to choose a valid birth date.')
-  .refine((value) => value.length === 0 || !Number.isNaN(Date.parse(value)), 'Choose a valid birth date.');
+const calendarDate = z.string().date();
+const optionalDate = z.string()
+  .refine((value) => value === '' || calendarDate.safeParse(value).success, 'Chọn đầy đủ ngày, tháng và năm sinh hợp lệ.')
+  .refine((value) => value <= latestBirthDate(), 'Ngày sinh không được ở tương lai.');
 
 export const profileSchema = z.object({
   firstName: z.string().trim().min(2, 'First name must be at least 2 characters.').max(100, 'First name must be at most 100 characters.'),

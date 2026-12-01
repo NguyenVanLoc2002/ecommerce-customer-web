@@ -1,4 +1,4 @@
-import type { AuthUser } from '@/shared/types/auth.types';
+import type { AuthUser, MembershipProgress } from '@/shared/types/auth.types';
 
 export const GENDERS = {
   FEMALE: 'FEMALE',
@@ -29,6 +29,7 @@ export interface ApiUserProfileResponse {
   birthDate: string | null;
   avatarUrl: string | null;
   loyaltyPoints: number | null;
+  membership?: MembershipProgress | null;
   createdAt: string;
 }
 
