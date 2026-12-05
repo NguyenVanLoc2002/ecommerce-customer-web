@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowLeft, Bell, Menu, Search, ShoppingBag, User2 } from 'lucide-react';
+import { ArrowLeft, Bell, Menu, Search, ShoppingBag, Truck, User2 } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
@@ -40,6 +40,7 @@ export const Header = () => {
   const cartItemCount = cartItemCountQuery.data ?? 0;
   const isHome = pathname === routes.home;
   const isCart = pathname === routes.cart;
+  const isSupportPage = pathname === routes.notifications || pathname === routes.notFound;
   const isProductList = pathname === routes.products;
   const isCatalog = pathname === routes.products || pathname.startsWith(`${routes.products}/`);
   const category = isCatalog ? searchParams.get('category') : null;
@@ -138,7 +139,7 @@ export const Header = () => {
             </button>
           )}
           <Link
-            className={cn('inline-flex min-h-11 items-center whitespace-nowrap text-xs font-semibold tracking-tight transition-colors hover:text-brand-primary min-[360px]:text-base', (isHome || isCart) && 'lg:text-lg lg:font-bold lg:tracking-widest')}
+            className={cn('inline-flex min-h-11 items-center whitespace-nowrap text-xs font-semibold tracking-tight transition-colors hover:text-brand-primary min-[360px]:text-base', (isHome || isCart || isSupportPage) && 'lg:text-lg lg:font-bold lg:tracking-widest')}
             to={routes.home}
           >
             FASHION SHOP
@@ -161,6 +162,12 @@ export const Header = () => {
             <Search aria-hidden="true" className="size-5" strokeWidth={1.7} />
             {!isCart ? <span className="hidden lg:inline">Tìm kiếm</span> : null}
           </Link>
+          {isSupportPage ? (
+            <Link className={cn(headerIconButtonClassName, 'hidden lg:inline-flex lg:px-2')} to={routes.orders}>
+              <Truck aria-hidden="true" className="size-5" strokeWidth={1.7} />
+              Đơn hàng
+            </Link>
+          ) : null}
           {user ? (
             <div className={cn('relative', isCart && 'order-2 lg:order-none')}>
               <button

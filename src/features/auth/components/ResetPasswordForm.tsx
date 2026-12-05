@@ -50,11 +50,11 @@ export const ResetPasswordForm = ({ onSuccess, resetToken }: ResetPasswordFormPr
       <AuthError message={formError} />
       <AuthField aria-describedby="reset-password-rules" autoComplete="new-password" disabled={isPending} error={localizedPasswordMessage(errors.newPassword?.message)} label="Mật khẩu mới" placeholder="Nhập mật khẩu mới" required type="password" {...register('newPassword')} />
       <div className="space-y-2 rounded-card bg-surface-muted p-4 text-xs text-text-secondary" id="reset-password-rules">
-        <p className="font-semibold uppercase tracking-wider text-brand-primary">Yêu cầu mật khẩu</p>
+        <p className="font-semibold uppercase tracking-wider text-text-primary">Tiêu chuẩn mật khẩu an toàn</p>
         <ul className="space-y-2">
           {rules.map(({ label, met }) => {
             const Icon = met ? CircleCheck : Circle;
-            return <li className="flex items-center gap-2" key={label}><Icon aria-hidden="true" className="size-4 shrink-0 text-brand-primary" /><span>{label}</span><span className="sr-only">{met ? 'Đạt' : 'Chưa đạt'}</span></li>;
+            return <li className="flex items-center gap-2" key={label}><Icon aria-hidden="true" className={met ? 'size-4 shrink-0 text-brand-primary' : 'size-4 shrink-0 text-outline'} /><span>{label}</span><span className="sr-only">{met ? 'Đạt' : 'Chưa đạt'}</span></li>;
           })}
         </ul>
       </div>

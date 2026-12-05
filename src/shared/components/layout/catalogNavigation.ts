@@ -4,7 +4,7 @@ const categories = [
   { label: 'Nữ', slug: 'womenswear' },
   { label: 'Nam', slug: 'menswear' },
   { label: 'Phụ kiện', slug: 'accessories' },
-];
+] as const;
 
 export const catalogNavigation = categories.map((category) => ({
   ...category,

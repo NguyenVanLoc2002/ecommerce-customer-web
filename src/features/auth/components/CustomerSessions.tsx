@@ -37,14 +37,14 @@ export const CustomerSessions = () => {
   if ((query.error as ServiceError | null)?.status === 404) return null;
 
   return (
-    <section aria-labelledby="customer-sessions-title" className="mt-8 max-w-2xl space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section aria-labelledby="customer-sessions-title" className="mt-10 space-y-4 lg:mt-14">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold" id="customer-sessions-title">Phiên đăng nhập đang hoạt động</h2>
           <p className="mt-1 text-sm leading-6 text-text-secondary">Quản lý các thiết bị đang đăng nhập vào tài khoản.</p>
         </div>
         {currentRecognized && otherSessions ? (
-          <Button className="account-secondary-action" onClick={() => setSelection({ id: null })} variant="secondary">
+          <Button className="!px-3 !text-sm !text-danger !tracking-normal" onClick={() => setSelection({ id: null })} variant="ghost">
             Đăng xuất khỏi thiết bị khác
           </Button>
         ) : null}
@@ -66,23 +66,28 @@ export const CustomerSessions = () => {
         <p className="text-sm text-text-secondary">Đăng nhập lại để xác định thiết bị này và quản lý các phiên khác.</p>
       ) : null}
       {query.isSuccess && sessions.length > 0 ? (
-        <ul className="divide-y divide-border rounded-card border border-border bg-surface">
+        <ul className="grid gap-3">
           {sessions.map((session) => {
             const Icon = /Android|iPhone|iPad|Mobile/i.test(session.userAgent ?? '') ? Smartphone : Monitor;
             const device = deviceLabel(session.userAgent ?? '');
+            const lastRefresh = Date.parse(session.lastRefreshedAt);
 
             return (
-              <li className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5" key={session.id}>
-                <div className="flex min-w-0 items-start gap-3">
-                  <Icon aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-brand-primary" />
+              <li className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-4 sm:px-5 lg:border-transparent" key={session.id}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-input bg-surface-muted text-text-primary">
+                    <Icon aria-hidden="true" className="size-5" />
+                  </span>
                   <div>
                     <div className="flex flex-wrap items-center gap-2 font-medium">
                       <p>{device}</p>
                       {session.current ? <Badge>Thiết bị này</Badge> : null}
                     </div>
-                    <p className="mt-1 text-sm text-text-secondary">
-                      Làm mới phiên <time dateTime={session.lastRefreshedAt}>{refreshedAt.format(new Date(session.lastRefreshedAt))}</time>
-                    </p>
+                    {Number.isFinite(lastRefresh) ? (
+                      <p className="mt-1 text-sm text-text-secondary">
+                        Lần làm mới phiên gần nhất <time dateTime={session.lastRefreshedAt}>{refreshedAt.format(lastRefresh)}</time>
+                      </p>
+                    ) : null}
                   </div>
                 </div>
                 {!session.current && currentRecognized ? (

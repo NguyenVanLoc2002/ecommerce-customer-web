@@ -116,8 +116,18 @@
     }
   }
 
-  .auth-shell-bg {
-    background-color: rgb(var(--color-canvas));
+  .auth-shell {
+    --color-canvas: 248 247 242;
+    --color-surface-muted: 244 243 241;
+    --color-surface-soft: 238 237 233;
+    --color-border: 228 225 219;
+    --color-danger: 147 0 10;
+    --auth-action: var(--discovery-control);
+    --shadow-card: 0 2px 6px rgb(var(--color-text-primary) / 0.07);
+  }
+
+  .auth-card {
+    @apply rounded-feature border border-surface-muted bg-surface shadow-card;
   }
 
   .product-quick-add {

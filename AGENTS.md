@@ -270,10 +270,23 @@ Keep the documented feature boundaries and API flow `page/component -> custom ho
 
 Changed screens and mutations must provide relevant loading, error, empty, pending, and success states, including accessible form errors and safe duplicate-submit handling. Keep TypeScript strict; do not use `any`.
 
-Before proposing completion, run applicable `npm run lint`, `npm run typecheck`, and `npm run build`. This repository currently has no `test` script, so add/run targeted tests only when the project test setup exists or the task introduces it; always report that limitation rather than claiming test coverage.
+Before proposing completion, run applicable `npm run lint`, `npm run typecheck`, and `npm run build`. Run the test matrix below and report each suite's result.
 
 - Do not implement admin or staff flows
 - Do not invent API endpoints
 - Do not let archived docs override the consolidated root docs
 - Do not let Stitch override API or architecture truth
 - If conflicts remain, document the resolution in the task result
+
+## 18. Customer CI test matrix
+
+Use Node from `.nvmrc` and npm 11.19.1. Start with `npm ci`.
+
+| Gate | Command | Coverage |
+| --- | --- | --- |
+| Frontend | `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e:check`, `npm run build` | ESLint, TypeScript, Vitest and production bundle |
+| Chromium mocked | `bash ci/e2e.sh mocked` | All specs in `e2e/` except `mock-payment-purchase.spec.ts`, including desktop/mobile viewports defined by the specs |
+| Chromium live | `bash ci/live-stack.sh /absolute/backend /absolute/admin` | `mock-payment-purchase.spec.ts` against the pinned backend, MariaDB and Redis with Mock payment |
+| Image | `bash ci/smoke-image.sh` | Container build, direct navigation, static assets and API path handling |
+
+See [Customer CI runbook](docs/customer-ci.md) for setup, pins, reports and failure handling.

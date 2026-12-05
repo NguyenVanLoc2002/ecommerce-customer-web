@@ -229,6 +229,7 @@ Rules:
   - `status`, `roles`
   - `customerId`, `gender`, `birthDate`, `avatarUrl`, `loyaltyPoints`
   - `emailVerified` when supported by the Backend
+  - `membership` includes `availablePoints`, `qualifyingPoints`, `tier`, `nextTier`, `pointsToNextTier`, and `progressPercent`. Older backends omit it. `loyaltyPoints` is the compatibility field for available points.
   - `createdAt`
 
 ### `PATCH /me`
@@ -242,9 +243,11 @@ Rules:
 
 Address shape:
 - `id`, `receiverName`, `phoneNumber`
-- `streetAddress`, `ward`, `district`, `city`, `postalCode`
+- `streetAddress`, `provinceCode`, `wardCode`, `ward`, `city`, `postalCode`
+- Legacy addresses can have `district` and omit the codes.
 - `addressType`, `isDefault`, `label`, `fullAddress`
 - `createdAt`
+- `isDefault` is the persisted default flag. The legacy response key `default` mirrors it. Use `isDefault` in requests.
 
 ### `GET /addresses`
 - Access: authenticated
@@ -259,14 +262,15 @@ Address shape:
 - Access: authenticated
 - Status: `201 Created`
 - Request:
-  - `receiverName`, `phoneNumber`, `streetAddress`, `ward`, `district`, `city`, `addressType` required
+  - `receiverName`, `phoneNumber`, `streetAddress`, `provinceCode`, `wardCode`, `addressType` required
+  - Read the province and ward choices from `GET /locations/provinces` and `GET /locations/provinces/{provinceCode}/wards`. Send the codes as strings with leading zeros. Backend resolves and validates the names.
   - `postalCode`, `isDefault`, `label` optional
-- Maximum lengths: receiver name 100, street 255, ward/district/city 100, postal code 20, label 50. Phone uses `@PhoneNumber`. Address type is `SHIPPING`, `BILLING` or `BOTH`.
+- Maximum lengths: receiver name 100, street 255, postal code 20, label 50. Phone uses `@PhoneNumber`. Address type is `SHIPPING`, `BILLING` or `BOTH`.
 - Response: `ApiResponse<AddressResponse>`
 
 ### `PATCH /addresses/{id}`
 - Access: authenticated
-- Request: partial update of address fields
+- Request: partial update of address fields. Send both codes to change location, or omit both to preserve it.
 - Response: `ApiResponse<AddressResponse>`
 
 ### `DELETE /addresses/{id}`
@@ -667,6 +671,7 @@ Create review request:
 - `orderItemId` required
 - `rating` required, `1..5`
 - `comment` optional, max `2000`
+- `mediaAssetIds` optional ordered array of up to eight distinct staged review image IDs
 
 Review fields:
 - `id`
@@ -677,6 +682,7 @@ Review fields:
 - `rating`, `comment`
 - `status`, `adminNote`, `moderatedAt`, `moderatedBy`
 - `createdAt`, `updatedAt`
+- `mediaCount` and optional `mediaPreview` on lists, and ordered `media` in detail
 
 ### `POST /reviews`
 - Access: `CUSTOMER`
@@ -687,6 +693,13 @@ Review fields:
   - parent order must be `COMPLETED`
   - one review per order item
   - new review starts as `PENDING`
+
+### Review images
+
+- `POST /reviews/media/uploads?orderItemId={id}` accepts one multipart `file` part from the customer who owns the eligible order item. It returns `assetId` and `expiresAt`. Limits are JPEG, PNG or WebP, 8 MiB per image, 4,096 px per edge and 12 megapixels. Retries produce a new asset ID.
+- `POST /reviews` attaches staged IDs in the order supplied. Uploads are bound to the customer and the exact order item. Unattached uploads expire in 24 hours and are cleaned up by the backend. Removing an image before submission drops it from the draft.
+- `GET /reviews/my/{reviewId}` returns the owner's review detail. `GET /reviews/my/{reviewId}/media/{assetId}?thumbnail=true` returns authenticated thumbnail bytes with `Cache-Control: no-store`. The owner can read attachments before and after moderation. Storefront reads require an approved review. Soft deletion removes access.
+- Review images require the private review storage configuration. Text reviews can still be submitted when image storage is disabled. See the [BE #116 image contract](https://github.com/NguyenVanLoc2002/ecommerce-backend/blob/d45c6350a4e6d0d5aaa9c83df209b2a8ce56f913/docs/review-media-contract.md).
 
 ### `GET /reviews/my`
 - Access: `CUSTOMER`

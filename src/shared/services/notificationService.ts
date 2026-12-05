@@ -6,9 +6,10 @@ import type { NotificationResponse, UnreadCountResponse } from '@/shared/types/n
 const DEFAULT_PAGE_SIZE = 20;
 
 export const notificationService = {
-  async getNotifications() {
+  async getNotifications(page: number, signal: AbortSignal) {
     const response = await apiClient.get<ApiResponse<PagedResponse<NotificationResponse>>, PagedResponse<NotificationResponse>>(
-      `/notifications?page=0&size=${DEFAULT_PAGE_SIZE}&sort=createdAt,desc`,
+      `/notifications?page=${page}&size=${DEFAULT_PAGE_SIZE}&sort=createdAt,desc`,
+      { signal },
     );
 
     return {
