@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, BadgeCheck, MessageSquare } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
+import { ReviewImagePicker } from '@/features/orders/components/ReviewImagePicker';
+import { useReviewImageUploads } from '@/features/orders/hooks/useReviewImageUploads';
 import { orderReviewSchema, type OrderReviewSchemaInput } from '@/features/orders/services/orderReviewSchema';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { ErrorCard } from '@/shared/components/feedback/ErrorCard';
@@ -23,14 +26,14 @@ import type { ServiceError } from '@/shared/lib/serviceError';
 import { useUiStore } from '@/shared/stores/uiStore';
 import { ORDER_STATUSES } from '@/shared/types/enums';
 
-export const OrderReviewPage = () => {
-  const { orderId = '' } = useParams();
+const OrderReviewForm = ({ orderId }: { orderId: string }) => {
   const addToast = useUiStore((state) => state.addToast);
   const orderQuery = useCustomerOrder(orderId);
   const createReview = useCreateReview();
   const [selectedOrderItemId, setSelectedOrderItemId] = useState<string>('');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedReviewId, setSubmittedReviewId] = useState<string | null>(null);
+  const submission = useRef<'idle' | 'submitting' | 'submitted'>('idle');
 
   const {
     formState: { errors, isSubmitting },
@@ -39,7 +42,6 @@ export const OrderReviewPage = () => {
     setValue,
     watch,
     register,
-    reset,
   } = useForm<OrderReviewSchemaInput>({
     resolver: zodResolver(orderReviewSchema),
     defaultValues: {
@@ -59,17 +61,11 @@ export const OrderReviewPage = () => {
     [reviewedItemIds, order?.items],
   );
   const selectedItem = eligibleItems.find((item) => item.id === selectedOrderItemId) ?? eligibleItems[0];
+  const uploads = useReviewImageUploads(selectedItem?.id);
 
   useEffect(() => {
     register('rating', { valueAsNumber: true });
   }, [register]);
-
-  useEffect(() => {
-    setSelectedOrderItemId('');
-    setSubmitError(null);
-    setSubmittedReviewId(null);
-    reset();
-  }, [orderId, reset]);
 
   useEffect(() => {
     if (!selectedOrderItemId && eligibleItems[0]) {
@@ -77,11 +73,14 @@ export const OrderReviewPage = () => {
     }
   }, [eligibleItems, selectedOrderItemId]);
 
-  const onSubmit = handleSubmit(async (values) => {
-    if (!orderEligible || !reviewedItemsQuery.isSuccess || !selectedItem || createReview.isPending) {
+  const submitReview = handleSubmit(async (values) => {
+    if (!orderEligible || !reviewedItemsQuery.isSuccess || !selectedItem) {
       setSubmitError('Select an order item before you submit the review.');
       return;
     }
+
+    const mediaAssetIds = uploads.getAssetIds();
+    if (!mediaAssetIds) return;
 
     setSubmitError(null);
 
@@ -90,8 +89,11 @@ export const OrderReviewPage = () => {
         orderItemId: selectedItem.id,
         rating: values.rating,
         comment: values.comment,
+        ...(mediaAssetIds.length ? { mediaAssetIds } : {}),
       });
 
+      submission.current = 'submitted';
+      uploads.clear();
       setSubmittedReviewId(review.id);
       addToast({
         tone: 'success',
@@ -100,6 +102,12 @@ export const OrderReviewPage = () => {
       });
     } catch (error) {
       const serviceError = error as ServiceError;
+      if (serviceError.code === 'STORAGE_ASSET_NOT_VERIFIED') {
+        uploads.markAssetsUnavailable();
+        return;
+      }
+      if (serviceError.code === 'REVIEW_ALREADY_EXISTS') void reviewedItemsQuery.refetch();
+
       if (serviceError.fieldErrors) {
         Object.entries(serviceError.fieldErrors).forEach(([field, message]) => {
           setError(field as keyof OrderReviewSchemaInput, { message });
@@ -109,6 +117,15 @@ export const OrderReviewPage = () => {
       setSubmitError(serviceError.message);
     }
   });
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submission.current !== 'idle') return;
+    submission.current = 'submitting';
+    void submitReview(event).finally(() => {
+      if (submission.current === 'submitting') submission.current = 'idle';
+    });
+  };
 
   return (
     <>
@@ -226,9 +243,13 @@ export const OrderReviewPage = () => {
                     className={isSelected
                       ? 'flex w-full items-center gap-4 rounded-card bg-surface p-4 text-left shadow-subtle ring-1 ring-outline md:p-5'
                       : 'flex w-full items-center gap-4 rounded-card bg-surface-muted p-4 text-left md:p-5'}
-                    disabled={reviewed || isSubmitting || createReview.isPending}
+                    disabled={reviewed || isSubmitting || createReview.isPending || uploads.isUploading}
                     key={item.id}
-                    onClick={() => setSelectedOrderItemId(item.id)}
+                    onClick={() => {
+                      if (submission.current !== 'idle' || isSelected) return;
+                      uploads.clear();
+                      setSelectedOrderItemId(item.id);
+                    }}
                     type="button"
                   >
                     <img alt={item.primaryImage.alt} className="aspect-[3/4] w-20 shrink-0 object-cover md:w-24" height={item.primaryImage.height} loading="lazy" src={item.primaryImage.src} width={item.primaryImage.width} />
@@ -285,10 +306,12 @@ export const OrderReviewPage = () => {
                 />
               </section>
 
+              <ReviewImagePicker disabled={isSubmitting || createReview.isPending} uploads={uploads} />
+
               {submitError ? <p className="text-sm text-danger" role="alert">{submitError}</p> : null}
 
               <div className="flex flex-wrap gap-3 border-t border-border pt-6">
-                <Button className="tracking-normal" disabled={isSubmitting || createReview.isPending} size="sm" type="submit" variant="dark">
+                <Button className="tracking-normal" disabled={isSubmitting || createReview.isPending || uploads.isUploading || uploads.hasFailed} size="sm" type="submit" variant="dark">
                   {createReview.isPending ? 'Đang gửi đánh giá…' : 'Gửi đánh giá'}
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Button>
@@ -300,6 +323,11 @@ export const OrderReviewPage = () => {
       </Container>
     </>
   );
+};
+
+export const OrderReviewPage = () => {
+  const { orderId = '' } = useParams();
+  return <OrderReviewForm key={orderId} orderId={orderId} />;
 };
 
 export default OrderReviewPage;

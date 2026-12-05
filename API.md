@@ -671,6 +671,7 @@ Create review request:
 - `orderItemId` required
 - `rating` required, `1..5`
 - `comment` optional, max `2000`
+- `mediaAssetIds` optional ordered array of up to eight distinct staged review image IDs
 
 Review fields:
 - `id`
@@ -681,6 +682,7 @@ Review fields:
 - `rating`, `comment`
 - `status`, `adminNote`, `moderatedAt`, `moderatedBy`
 - `createdAt`, `updatedAt`
+- `mediaCount` and optional `mediaPreview` on lists, and ordered `media` in detail
 
 ### `POST /reviews`
 - Access: `CUSTOMER`
@@ -691,6 +693,13 @@ Review fields:
   - parent order must be `COMPLETED`
   - one review per order item
   - new review starts as `PENDING`
+
+### Review images
+
+- `POST /reviews/media/uploads?orderItemId={id}` accepts one multipart `file` part from the customer who owns the eligible order item. It returns `assetId` and `expiresAt`. Limits are JPEG, PNG or WebP, 8 MiB per image, 4,096 px per edge and 12 megapixels. Retries produce a new asset ID.
+- `POST /reviews` attaches staged IDs in the order supplied. Uploads are bound to the customer and the exact order item. Unattached uploads expire in 24 hours and are cleaned up by the backend. Removing an image before submission drops it from the draft.
+- `GET /reviews/my/{reviewId}` returns the owner's review detail. `GET /reviews/my/{reviewId}/media/{assetId}?thumbnail=true` returns authenticated thumbnail bytes with `Cache-Control: no-store`. The owner can read attachments before and after moderation. Storefront reads require an approved review. Soft deletion removes access.
+- Review images require the private review storage configuration. Text reviews can still be submitted when image storage is disabled. See the [BE #116 image contract](https://github.com/NguyenVanLoc2002/ecommerce-backend/blob/d45c6350a4e6d0d5aaa9c83df209b2a8ce56f913/docs/review-media-contract.md).
 
 ### `GET /reviews/my`
 - Access: `CUSTOMER`
