@@ -456,6 +456,7 @@ export const toReviewListItem = (
   productName: review.productName,
   brandName: review.brandName ?? 'Fashion Shop',
   productImage: createProductImage(review.productImageUrl, `${review.productName} product image`),
+  mediaCount: review.mediaCount ?? 0,
 });
 
 export const toNotification = (notification: NotificationResponse): Notification => ({
