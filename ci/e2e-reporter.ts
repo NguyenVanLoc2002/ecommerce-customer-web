@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { copyFileSync, globSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import type { FullResult, Reporter, Suite, TestCase } from '@playwright/test/reporter';
 
 const liveSpec = 'mock-payment-purchase.spec.ts';
@@ -27,7 +27,7 @@ export default class E2eReporter implements Reporter {
     const output = join('ci-results', this.suite);
     mkdirSync(output, { recursive: true });
     const rows = this.tests.map((test, index) => {
-      const spec = basename(test.location.file);
+      const spec = relative('e2e', test.location.file);
       const title = test.title;
       const attempt = test.results.at(-1);
       const status = attempt?.status ?? 'skipped';
@@ -58,10 +58,20 @@ export default class E2eReporter implements Reporter {
     const passed = rows.filter(({ status }) => status === 'passed').length;
     const skipped = rows.filter(({ status }) => status === 'skipped').length;
     const failed = rows.length - passed - skipped;
-    const correctSelection = rows.length > 0 && rows.every(({ spec }) => (spec === liveSpec) === (this.suite === 'live'));
+    const expectedSpecs = globSync('**/*.spec.ts', { cwd: 'e2e' })
+      .filter((spec) => (spec === liveSpec) === (this.suite === 'live'));
+    const discovered = new Set(rows.map(({ spec }) => spec));
+    const missing = expectedSpecs.filter((spec) => !discovered.has(spec));
+    const unexpected = [...discovered].filter((spec) => !expectedSpecs.includes(spec));
+    const correctSelection = rows.length > 0 && missing.length === 0 && unexpected.length === 0;
     const gate = result.status === 'passed' && correctSelection && failed === 0 && skipped === 0 ? 'passed' : 'failed';
     const summary = `${this.suite}: ran=${passed + failed} passed=${passed} failed=${failed} skipped=${skipped} gate=${gate}`;
     process.stdout.write(`${summary}\n`);
+    for (const spec of [...discovered].sort()) {
+      process.stdout.write(`${spec}: ${rows.filter((row) => row.spec === spec).length} discovered\n`);
+    }
+    for (const spec of missing) process.stdout.write(`Missing spec: ${spec}\n`);
+    for (const spec of unexpected) process.stdout.write(`Unexpected spec: ${spec}\n`);
     for (const row of rows.filter(({ status }) => status !== 'passed')) {
       process.stdout.write(`${row.status} ${row.spec}${row.line ? `:${row.line}` : ''} :: ${row.title}\n`);
     }
