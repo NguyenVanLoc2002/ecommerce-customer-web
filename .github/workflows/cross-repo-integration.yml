@@ -3,6 +3,20 @@ name: Cross-repository integration
 on:
   pull_request:
     branches: [dev, main]
+  workflow_dispatch:
+    inputs:
+      customer_sha:
+        description: Verified Customer commit
+        type: string
+        required: true
+      backend_sha:
+        description: Verified Backend commit
+        type: string
+        required: true
+      admin_sha:
+        description: Verified Admin commit
+        type: string
+        required: true
   workflow_call:
     inputs:
       customer_sha:
@@ -35,20 +49,26 @@ jobs:
           ADMIN_INPUT: ${{ inputs.admin_sha }}
         run: |
           set -euo pipefail
-          [[ $GITHUB_EVENT_NAME == pull_request && $PR_HEAD =~ ^[0-9a-f]{40}$ ]]
-          case "$GITHUB_REPOSITORY" in
-            NguyenVanLoc2002/ecommerce-customer-web)
-              [[ -z $CUSTOMER_INPUT && -z $BACKEND_INPUT && -z $ADMIN_INPUT ]]
-              CUSTOMER_INPUT=$PR_HEAD
-              ;;
-            NguyenVanLoc2002/ecommerce-backend)
-              [[ $BACKEND_INPUT == "$PR_HEAD" && $ADMIN_INPUT =~ ^[0-9a-f]{40}$ ]]
-              ;;
-            NguyenVanLoc2002/ecommerce-admin-web)
-              [[ $ADMIN_INPUT == "$PR_HEAD" && $BACKEND_INPUT =~ ^[0-9a-f]{40}$ ]]
-              ;;
-            *) exit 2 ;;
-          esac
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            [[ $GITHUB_REPOSITORY == NguyenVanLoc2002/ecommerce-customer-web ]]
+            [[ $BACKEND_INPUT =~ ^[0-9a-f]{40}$ && $ADMIN_INPUT =~ ^[0-9a-f]{40}$ ]]
+            PR_HEAD=$CUSTOMER_INPUT
+          else
+            [[ $GITHUB_EVENT_NAME == pull_request && $PR_HEAD =~ ^[0-9a-f]{40}$ ]]
+            case "$GITHUB_REPOSITORY" in
+              NguyenVanLoc2002/ecommerce-customer-web)
+                [[ -z $CUSTOMER_INPUT && -z $BACKEND_INPUT && -z $ADMIN_INPUT ]]
+                CUSTOMER_INPUT=$PR_HEAD
+                ;;
+              NguyenVanLoc2002/ecommerce-backend)
+                [[ $BACKEND_INPUT == "$PR_HEAD" && $ADMIN_INPUT =~ ^[0-9a-f]{40}$ ]]
+                ;;
+              NguyenVanLoc2002/ecommerce-admin-web)
+                [[ $ADMIN_INPUT == "$PR_HEAD" && $BACKEND_INPUT =~ ^[0-9a-f]{40}$ ]]
+                ;;
+              *) exit 2 ;;
+            esac
+          fi
           [[ $CUSTOMER_INPUT =~ ^[0-9a-f]{40}$ ]]
           printf 'customer_sha=%s\nhead=%s\n' "$CUSTOMER_INPUT" "$PR_HEAD" >> "$GITHUB_OUTPUT"
 

@@ -6,18 +6,41 @@ on:
   push:
     branches: [dev, main]
   workflow_dispatch:
+    inputs:
+      customer_sha:
+        description: 'Customer commit (required when validating an explicit triple)'
+        type: string
+      backend_sha:
+        description: 'Backend commit (required when validating an explicit triple)'
+        type: string
+      admin_sha:
+        description: 'Admin commit (required when validating an explicit triple)'
+        type: string
 
 permissions:
   contents: read
 
 env:
-  CUSTOMER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  CUSTOMER_SHA: ${{ inputs.customer_sha || github.event.pull_request.head.sha || github.sha }}
+  BACKEND_INPUT: ${{ inputs.backend_sha }}
+  ADMIN_INPUT: ${{ inputs.admin_sha }}
   CI: 'true'
 
 jobs:
+  candidate:
+    name: Validate candidate selection
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          CUSTOMER_INPUT: ${{ inputs.customer_sha }}
+        run: |
+          if [[ -n $CUSTOMER_INPUT || -n $BACKEND_INPUT || -n $ADMIN_INPUT ]]; then
+            [[ $CUSTOMER_INPUT =~ ^[0-9a-f]{40}$ && $BACKEND_INPUT =~ ^[0-9a-f]{40}$ && $ADMIN_INPUT =~ ^[0-9a-f]{40}$ ]]
+          fi
   frontend:
     name: Frontend checks
     runs-on: ubuntu-24.04
+    needs: candidate
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,15 +57,22 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm test
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=ci-results/unit.junit.xml
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:e2e:check
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        with:
+          name: customer-unit-${{ env.CUSTOMER_SHA }}
+          path: ci-results/unit.junit.xml
+          if-no-files-found: error
 
   browser-mocked:
     name: Chromium mocked
     runs-on: ubuntu-24.04
+    needs: candidate
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -61,11 +91,13 @@ jobs:
         with:
           name: customer-mocked-${{ env.CUSTOMER_SHA }}
           path: ci-results/mocked/
+          if-no-files-found: error
           retention-days: 3
 
   browser-live:
     name: Chromium live purchase
     runs-on: ubuntu-24.04
+    needs: candidate
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +127,10 @@ jobs:
         run: |
           set -euo pipefail
           source ci/live-versions.env
+          BACKEND_SHA=${BACKEND_INPUT:-$BACKEND_SHA}
+          ADMIN_SHA=${ADMIN_INPUT:-$ADMIN_SHA}
+          [[ $BACKEND_SHA =~ ^[0-9a-f]{40}$ && $ADMIN_SHA =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$CUSTOMER_SHA"
           for repo in backend admin-web; do
             sha=$BACKEND_SHA
             if [[ "$repo" == admin-web ]]; then sha=$ADMIN_SHA; fi
@@ -115,17 +151,27 @@ jobs:
             ci-results/live/
             ci-results/live-stack/manifest.txt
           retention-days: 3
+          if-no-files-found: error
 
   image:
     name: SPA image and HTTP smoke
     runs-on: ubuntu-24.04
+    needs: candidate
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.CUSTOMER_SHA }}
           persist-credentials: false
-      - run: bash ci/smoke-image.sh
+      - run: |
+          set -o pipefail
+          bash ci/smoke-image.sh | tee "$RUNNER_TEMP/customer-image-smoke.log"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: customer-image-${{ env.CUSTOMER_SHA }}
+          path: ${{ runner.temp }}/customer-image-smoke.log
+          if-no-files-found: error
 
   customer-ci:
     name: customer-ci
