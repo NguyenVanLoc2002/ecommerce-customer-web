@@ -142,7 +142,14 @@ jobs:
           done
           cd "$RUNNER_TEMP/ecommerce-backend"
           bash ./mvnw -B -DskipTests package
-      - run: bash ci/live-stack.sh "$RUNNER_TEMP/ecommerce-backend" "$RUNNER_TEMP/ecommerce-admin-web"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-workflow
+          sparse-checkout: ci/live-stack.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: bash .ci-workflow/ci/live-stack.sh "$RUNNER_TEMP/ecommerce-backend" "$RUNNER_TEMP/ecommerce-admin-web"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

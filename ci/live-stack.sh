@@ -2,6 +2,9 @@
 set -euo pipefail
 
 source ci/live-versions.env
+BACKEND_SHA=${BACKEND_INPUT:-$BACKEND_SHA}
+ADMIN_SHA=${ADMIN_INPUT:-$ADMIN_SHA}
+[[ $BACKEND_SHA =~ ^[0-9a-f]{40}$ && $ADMIN_SHA =~ ^[0-9a-f]{40}$ ]]
 backend=$(realpath "${1:?Pass the pinned backend checkout}")
 admin=$(realpath "${2:?Pass the pinned admin checkout}")
 [[ $(git -C "$backend" rev-parse HEAD) == "$BACKEND_SHA" ]]
@@ -13,6 +16,9 @@ candidate=$(git rev-parse HEAD)
 rm -rf ci-results/live-stack ci-results/live
 mkdir -p ci-results/live-stack
 printf 'customer=%s\nbackend=%s\nadmin=%s\n' "$candidate" "$BACKEND_SHA" "$ADMIN_SHA" | tee ci-results/live-stack/manifest.txt
+if [[ -n ${GITHUB_WORKFLOW_SHA:-} ]]; then
+  printf 'workflow=%s\n' "$GITHUB_WORKFLOW_SHA" >> ci-results/live-stack/manifest.txt
+fi
 
 jar="$backend/target/ecommerce-backend-0.0.1-SNAPSHOT.jar"
 [[ -r "$jar" ]] || { echo 'Build the pinned Backend JAR before starting the fixture' >&2; exit 1; }
