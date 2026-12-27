@@ -1,8 +1,9 @@
 import { matchPath } from 'react-router-dom';
 
+import { config } from '@/constants/config';
 import { routes } from '@/constants/routes';
 
-export type AccountNavKey = 'profile' | 'security' | 'orders' | 'addresses' | 'reviews' | 'notifications';
+export type AccountNavKey = 'profile' | 'security' | 'orders' | 'addresses' | 'reviews' | 'notifications' | 'loyalty';
 
 export type AccountNavItem = {
   key: AccountNavKey;
@@ -15,6 +16,7 @@ export type AccountNavItem = {
 };
 
 const accountNavItems: AccountNavItem[] = [
+  ...(config.loyaltyPilotEnabled ? [{ key: 'loyalty' as const, label: 'Đổi quà Loyalty', to: routes.loyalty, matchers: [{ path: routes.loyalty, end: false }] }] : []),
   {
     key: 'profile',
     label: 'Profile',

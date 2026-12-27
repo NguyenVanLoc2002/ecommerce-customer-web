@@ -19,6 +19,10 @@ export const routes = {
   paymentPaypalReturn: '/payment/paypal/return',
   paymentPaypalCancel: '/payment/paypal/cancel',
   profile: '/profile',
+  loyalty: '/profile/loyalty',
+  loyaltyHistory: '/profile/loyalty/redemptions',
+  loyaltyDetail: '/profile/loyalty/redemptions/:redemptionId',
+  loyaltyLedger: '/profile/loyalty/ledger',
   profileSecurity: '/profile/security',
   profileAddresses: '/profile/addresses',
   profileAddressNew: '/profile/addresses/new',
@@ -71,6 +75,7 @@ export const routePaths = {
     orderId ? `/payment/paypal/return?orderId=${encodeURIComponent(orderId)}` : '/payment/paypal/return',
   paymentPaypalCancel: (orderId?: string) =>
     orderId ? `/payment/paypal/cancel?orderId=${encodeURIComponent(orderId)}` : '/payment/paypal/cancel',
+  loyaltyDetail: (id: string) => `/profile/loyalty/redemptions/${encodeURIComponent(id)}`,
   profileSecurity: () => routes.profileSecurity,
   profileAddressNew: (returnTo?: string) => withReturnTo(routes.profileAddressNew, returnTo),
   profileAddressEdit: (id: string, returnTo?: string) => withReturnTo(`/profile/addresses/${id}/edit`, returnTo),

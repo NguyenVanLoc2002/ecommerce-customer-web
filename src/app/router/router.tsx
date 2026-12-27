@@ -3,6 +3,7 @@ import type { ComponentType, LazyExoticComponent } from 'react';
 import { Suspense, lazy } from 'react';
 import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom';
 
+import { config } from '@/constants/config';
 import { routes } from '@/constants/routes';
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
 import { LoadingOverlay } from '@/shared/components/feedback/LoadingOverlay';
@@ -31,6 +32,7 @@ const PaypalCancelPage = lazy(() => import('@/features/payment/pages/PaypalCance
 const ShipmentTrackingPage = lazy(() => import('@/features/shipment/pages/ShipmentTrackingPage'));
 const MyReviewsPage = lazy(() => import('@/features/reviews/pages/MyReviewsPage'));
 const NotificationsPage = lazy(() => import('@/features/notifications/pages/NotificationsPage'));
+const LoyaltyPage = lazy(() => import('@/features/loyalty/LoyaltyPage'));
 const ProfilePage = lazy(() => import('@/features/profile/pages/ProfilePage'));
 const AddressBookPage = lazy(() => import('@/features/profile/pages/AddressBookPage'));
 const AddressFormPage = lazy(() => import('@/features/profile/pages/AddressFormPage'));
@@ -121,6 +123,10 @@ export const router = createBrowserRouter([
             path: routes.paymentPaypalCancel,
             element: renderLazyPage(PaypalCancelPage),
           },
+          ...[routes.loyalty, routes.loyaltyHistory, routes.loyaltyDetail, routes.loyaltyLedger].map(path => ({
+            path,
+            element: config.loyaltyPilotEnabled ? renderLazyPage(LoyaltyPage) : <Navigate replace to={routes.notFound}/>,
+          })),
           {
             path: routes.profile,
             element: renderLazyPage(ProfilePage),
