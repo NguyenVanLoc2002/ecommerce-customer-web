@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Bell, LockKeyhole, MapPin, Package, Star, UserRound } from 'lucide-react';
+import { Bell, Gift, LockKeyhole, MapPin, Package, Star, UserRound } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { routes } from '@/constants/routes';
@@ -14,6 +14,7 @@ import { cn } from '@/shared/utils/cn';
 import './accountWorkspace.css';
 
 const navigation = {
+  loyalty: { label: 'Đổi quà Loyalty', shortLabel: 'Đổi quà', Icon: Gift },
   profile: { label: 'Hồ sơ cá nhân', shortLabel: 'Hồ sơ', Icon: UserRound },
   security: { label: 'Bảo mật tài khoản', shortLabel: 'Bảo mật', Icon: LockKeyhole },
   addresses: { label: 'Sổ địa chỉ', shortLabel: 'Sổ địa chỉ', Icon: MapPin },
