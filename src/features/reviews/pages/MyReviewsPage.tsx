@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
+import { MyReviewImages } from '@/features/reviews/components/MyReviewImages';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { ErrorCard } from '@/shared/components/feedback/ErrorCard';
 import { LoadingOverlay } from '@/shared/components/feedback/LoadingOverlay';
@@ -128,6 +129,7 @@ export const MyReviewsPage = () => {
                   <time dateTime={review.createdAt}>Đã gửi ngày {formatDate(review.createdAt)}</time>
                 </div>
                 {review.comment ? <p className="whitespace-pre-wrap break-words text-sm leading-7">{review.comment}</p> : null}
+                {review.mediaCount > 0 ? <MyReviewImages count={review.mediaCount} reviewId={review.id} /> : null}
               </article>
             ))}
             <DataPagination {...result} onChange={setPage} />

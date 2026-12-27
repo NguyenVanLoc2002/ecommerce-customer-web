@@ -1,7 +1,7 @@
 import { apiClient } from '@/shared/lib/axios';
 import { toReview, toReviewListItem } from '@/shared/lib/apiMappers';
 import type { ApiResponse, PagedResponse } from '@/shared/types/api.types';
-import type { RatingCount, ReviewCreateRequest, ReviewResponse } from '@/shared/types/review.types';
+import type { RatingCount, ReviewCreateRequest, ReviewImageUpload, ReviewResponse } from '@/shared/types/review.types';
 
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -34,6 +34,28 @@ export const reviewService = {
   getReviewedItemIds(orderId: string) {
     const search = new URLSearchParams({ orderId });
     return apiClient.get<ApiResponse<string[]>, string[]>('/reviews/my/order-items?' + search);
+  },
+  async getMyReviewImages(reviewId: string, signal: AbortSignal) {
+    const review = await apiClient.get<ApiResponse<ReviewResponse>, ReviewResponse>(
+      `/reviews/my/${encodeURIComponent(reviewId)}`,
+      { signal },
+    );
+    return (review.media ?? []).filter((attachment) => attachment.type === 'IMAGE');
+  },
+  getMyReviewThumbnail(reviewId: string, assetId: string, signal: AbortSignal) {
+    return apiClient.get<Blob, Blob>(
+      `/reviews/my/${encodeURIComponent(reviewId)}/media/${encodeURIComponent(assetId)}`,
+      { params: { thumbnail: true }, responseType: 'blob', signal, timeout: 30_000 },
+    );
+  },
+  uploadImage(orderItemId: string, file: File, signal: AbortSignal) {
+    const body = new FormData();
+    body.append('file', file);
+    return apiClient.post<ApiResponse<ReviewImageUpload>, ReviewImageUpload>(
+      '/reviews/media/uploads',
+      body,
+      { headers: { 'Content-Type': undefined }, params: { orderItemId }, signal, timeout: 60_000 },
+    );
   },
   async createReview(payload: ReviewCreateRequest) {
     const response = await apiClient.post<ApiResponse<ReviewResponse>, ReviewResponse>('/reviews', payload);

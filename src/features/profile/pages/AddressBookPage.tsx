@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { CheckCircle2, MapPin, Plus } from 'lucide-react';
+import { CheckCircle2, Circle, House, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { routePaths, routes } from '@/constants/routes';
@@ -31,6 +31,7 @@ export const AddressBookPage = () => {
     <>
       <PageSEO description="Quản lý địa chỉ nhận hàng đã lưu tại Fashion Shop." noIndex path={routes.profileAddresses} title="Sổ địa chỉ" />
       <AccountWorkspace
+        addressCount={addressesQuery.isSuccess ? addresses.length : undefined}
         actions={
           <Link className={buttonStyles({ className: 'account-primary-action' })} to={routePaths.profileAddressNew()}>
             <Plus aria-hidden="true" className="h-4 w-4" />
@@ -38,12 +39,15 @@ export const AddressBookPage = () => {
           </Link>
         }
         description="Quản lý địa chỉ nhận hàng và chọn địa chỉ mặc định cho lần thanh toán tiếp theo."
+        eyebrow="Giao nhận & vận chuyển"
         title="Sổ địa chỉ"
+        wideSidebar
       >
         {addressesQuery.isLoading ? <LoadingOverlay className="min-h-[260px] border-border bg-surface" inline label="Đang tải sổ địa chỉ…" /> : null}
         {addressesQuery.isError ? (
           <ErrorCard
             action={<Button onClick={() => void addressesQuery.refetch()}>Thử lại</Button>}
+            className="rounded-card py-12 text-center [&_p]:mx-auto"
             description="Vui lòng thử tải lại danh sách địa chỉ đã lưu."
             title="Không thể tải sổ địa chỉ"
           />
@@ -51,6 +55,7 @@ export const AddressBookPage = () => {
         {addressesQuery.isSuccess && addresses.length === 0 ? (
           <EmptyState
             action={<Link className={buttonStyles({ className: 'account-primary-action' })} to={routePaths.profileAddressNew()}>Tạo địa chỉ đầu tiên</Link>}
+            className="rounded-card border-solid !bg-surface"
             description="Lưu địa chỉ nhận hàng để chọn nhanh khi thanh toán."
             title="Bạn chưa lưu địa chỉ nào"
           />
@@ -61,10 +66,10 @@ export const AddressBookPage = () => {
             {addresses.map((address) => (
               <li key={address.id}>
                 <article className={cn(
-                  'overflow-hidden rounded-card border border-border bg-surface',
+                  'overflow-hidden rounded-card border border-border bg-surface lg:border-x-transparent lg:border-b-transparent',
                   address.isDefault && 'border-t-4 border-t-brand-primary',
                 )}>
-                  <div className="space-y-3 p-5 [overflow-wrap:anywhere] sm:p-6">
+                  <div className="space-y-2.5 p-5 [overflow-wrap:anywhere] sm:px-6 sm:py-5">
                     <div className="flex flex-wrap gap-2">
                       {address.isDefault ? (
                         <span className="inline-flex min-h-6 items-center gap-1 rounded-chip bg-brand-primary px-2 text-xs font-medium text-white">
@@ -72,11 +77,11 @@ export const AddressBookPage = () => {
                         </span>
                       ) : null}
                       {address.label ? <Badge tone="neutral">{address.label}</Badge> : null}
-                      <Badge tone="neutral">{addressTypeLabels[address.addressType]}</Badge>
+                      <Badge className="sm:ml-auto" tone="neutral">{addressTypeLabels[address.addressType]}</Badge>
                     </div>
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <h2 className="min-w-0 text-base font-semibold">{address.receiverName}</h2>
-                      <p className="text-sm text-text-secondary">{address.phoneNumber}</p>
+                      <p className="text-sm text-text-secondary"><span aria-hidden="true" className="mr-2 hidden sm:inline">·</span>{address.phoneNumber}</p>
                     </div>
                     <div className="space-y-1 text-sm leading-6 text-text-secondary">
                       <p className="font-medium text-text-primary">{address.streetAddress}</p>
@@ -84,14 +89,14 @@ export const AddressBookPage = () => {
                       {address.postalCode ? <p className="text-xs">Mã bưu chính {address.postalCode}</p> : null}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border bg-surface-muted px-3 py-2 sm:px-5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 bg-surface-muted px-3 py-2 sm:px-4">
                     {address.isDefault ? (
                       <p className="flex min-h-11 items-center gap-2 px-2 text-xs text-brand-primary">
-                        <MapPin aria-hidden="true" className="h-4 w-4" /> Địa chỉ nhận hàng mặc định
+                        <House aria-hidden="true" className="h-4 w-4" /> Địa chỉ nhận hàng mặc định
                       </p>
                     ) : (
                       <Button
-                        className="!text-sm !tracking-normal"
+                        className="!px-2 !text-sm !tracking-normal"
                         disabled={updatingDefault}
                         loading={updateAddress.isPending && updateAddress.variables?.addressId === address.id}
                         onClick={() => updateAddress.mutate({ addressId: address.id, payload: { isDefault: true } }, {
@@ -99,7 +104,7 @@ export const AddressBookPage = () => {
                         })}
                         variant="ghost"
                       >
-                        Đặt làm mặc định
+                        <Circle aria-hidden="true" className="size-4" /> Đặt làm mặc định
                       </Button>
                     )}
                     <div className="flex items-center">
@@ -112,7 +117,7 @@ export const AddressBookPage = () => {
                       </Link>
                       <Button
                         aria-label={`Xóa địa chỉ của ${address.receiverName}`}
-                        className="!text-danger !text-sm !tracking-normal"
+                        className="!px-3 !text-danger !text-sm !tracking-normal"
                         disabled={updateAddress.isPending}
                         onClick={() => setAddressToDelete(address)}
                         variant="ghost"

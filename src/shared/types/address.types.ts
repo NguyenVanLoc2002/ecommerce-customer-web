@@ -7,6 +7,8 @@ export interface Address {
   streetAddress: string;
   ward: string;
   district: string;
+  provinceCode?: string;
+  wardCode?: string;
   city: string;
   postalCode: string;
   addressType: AddressType;
@@ -22,7 +24,9 @@ export interface AddressResponse {
   phoneNumber: string;
   streetAddress: string;
   ward: string;
-  district: string;
+  district?: string | null;
+  provinceCode?: string | null;
+  wardCode?: string | null;
   city: string;
   postalCode: string | null;
   addressType: AddressType;
@@ -36,9 +40,8 @@ export interface CreateAddressRequest {
   receiverName: string;
   phoneNumber: string;
   streetAddress: string;
-  ward: string;
-  district: string;
-  city: string;
+  provinceCode: string;
+  wardCode: string;
   postalCode?: string;
   addressType: AddressType;
   isDefault?: boolean;

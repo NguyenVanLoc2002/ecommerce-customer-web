@@ -7,7 +7,7 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
   error?: string;
   hint?: string;
-  variant?: 'default' | 'transaction';
+  variant?: 'default' | 'transaction' | 'account';
 };
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
@@ -21,7 +21,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
 
   return (
     <label className="flex w-full flex-col gap-2 text-sm text-text-primary" htmlFor={fieldId}>
-      <span className={cn(variant === 'transaction' ? 'text-xs font-medium text-text-secondary' : 'text-sm font-medium')}>
+      <span className={cn(
+        variant === 'transaction' ? 'text-xs font-medium text-text-secondary' : 'text-sm font-medium',
+        variant === 'account' && 'lg:text-xs lg:font-semibold lg:uppercase lg:tracking-wide',
+      )}>
         {label}
       </span>
       <select
@@ -31,6 +34,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         className={cn(
           'min-h-11 rounded-input border bg-surface px-3 text-base text-text-primary transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary disabled:opacity-70',
           error ? 'border-danger' : 'border-border hover:border-outline',
+          variant === 'account' && 'min-w-0 lg:bg-surface-muted lg:text-sm',
           className,
         )}
         id={fieldId}

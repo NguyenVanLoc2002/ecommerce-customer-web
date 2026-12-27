@@ -45,11 +45,11 @@ const getPrimaryRole = (roles: string[]) => {
 const buildFullAddress = (address: {
   streetAddress: string;
   ward: string;
-  district: string;
+  district?: string | null;
   city: string;
   postalCode?: string | null;
 }) =>
-  [address.streetAddress, `${address.ward}, ${address.district}`, `${address.city}${address.postalCode ? ` ${address.postalCode}` : ''}`]
+  [address.streetAddress, address.ward, address.district, [address.city, address.postalCode].filter(Boolean).join(' ')]
     .filter(Boolean)
     .join(', ');
 
@@ -81,6 +81,7 @@ export const toAuthUser = (user: ApiAuthUserResponse): AuthUser => {
     status: user.status,
     customerId: user.customerId ?? undefined,
     loyaltyPoints: user.loyaltyPoints ?? 0,
+    membership: user.membership ?? undefined,
     avatarUrl: user.avatarUrl ?? undefined,
   };
 };
@@ -110,7 +111,9 @@ export const toAddress = (address: AddressResponse) => ({
   phoneNumber: address.phoneNumber,
   streetAddress: address.streetAddress,
   ward: address.ward,
-  district: address.district,
+  district: address.district ?? '',
+  provinceCode: address.provinceCode ?? undefined,
+  wardCode: address.wardCode ?? undefined,
   city: address.city,
   postalCode: address.postalCode ?? '',
   addressType: address.addressType,
@@ -453,6 +456,7 @@ export const toReviewListItem = (
   productName: review.productName,
   brandName: review.brandName ?? 'Fashion Shop',
   productImage: createProductImage(review.productImageUrl, `${review.productName} product image`),
+  mediaCount: review.mediaCount ?? 0,
 });
 
 export const toNotification = (notification: NotificationResponse): Notification => ({

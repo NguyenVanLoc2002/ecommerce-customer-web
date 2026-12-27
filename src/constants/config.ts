@@ -19,6 +19,7 @@ export const config = {
         ? window.location.origin
         : 'http://localhost:5173',
   useMockData: isMockDataEnabled(rawUseMockData),
+  loyaltyPilotEnabled: import.meta.env.VITE_LOYALTY_PILOT_ENABLED?.trim().toLowerCase() === 'true',
   e2eMode: isE2eModeEnabled(rawE2eMode),
   authUsersKey: 'fashion-shop.mock-users',
   mockCommerceKey: 'fashion-shop.mock-commerce',

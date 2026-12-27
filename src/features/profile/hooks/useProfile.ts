@@ -23,6 +23,7 @@ export const useUpdateProfile = () => {
         phoneNumber: profile.phoneNumber,
         avatarUrl: profile.avatarUrl,
         loyaltyPoints: profile.loyaltyPoints,
+        membership: profile.membership,
       });
 
       queryClient.setQueryData(queryKeys.auth.me, profile);

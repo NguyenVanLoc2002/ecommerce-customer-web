@@ -1,4 +1,4 @@
-import { ArrowLeft, LockKeyhole, Pencil } from 'lucide-react';
+import { ArrowLeft, History, Pencil } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import { routes } from '@/constants/routes';
@@ -27,10 +27,22 @@ export const VerifyOtpPage = () => {
   return (
     <div className="w-full max-w-[480px]">
       <PageSEO description="Xác thực mã để tiếp tục đặt lại mật khẩu Fashion Shop." noIndex path={routes.verifyOtp} title="Xác thực mã bảo mật" />
-      <p className="mb-6 text-center text-xs uppercase tracking-[0.14em] text-text-secondary sm:mb-8">Khôi phục quyền truy cập / Xác thực OTP</p>
-      <section className="rounded-card bg-surface p-6 shadow-card sm:px-10 sm:py-12 [&_h1]:sm:text-[26px]">
-        <div aria-hidden="true" className="mx-auto mb-5 grid size-12 place-items-center rounded-full bg-brand-subtle text-brand-primary">
-          <LockKeyhole className="size-5" />
+      <nav aria-label="Đường dẫn xác thực" className="mb-6 sm:mb-8">
+        <ol className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] uppercase tracking-[0.12em] text-text-secondary">
+          <li className="hidden sm:block"><Link className="underline-offset-4 hover:underline" to={routes.login}>Tài khoản</Link></li>
+          <li className="flex items-center gap-2">
+            <span aria-hidden="true" className="hidden sm:inline">/</span>
+            <Link className="underline-offset-4 hover:underline" state={{ email: routeState.email }} to={routes.forgotPassword}>Khôi phục quyền truy cập</Link>
+          </li>
+          <li className="flex items-center gap-2 font-semibold text-text-primary">
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Xác thực OTP</span>
+          </li>
+        </ol>
+      </nav>
+      <section className="auth-card p-6 sm:px-10 sm:py-12 [&_h1]:sm:text-[26px]">
+        <div aria-hidden="true" className="mx-auto mb-5 grid size-12 place-items-center rounded-full bg-surface-muted text-text-primary">
+          <History className="size-5" />
         </div>
         <AuthHeading
           centered

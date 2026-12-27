@@ -39,20 +39,26 @@ export const LoginPage = () => {
           {loginContextCopy}
         </p>
       )}
-      <section className="mx-auto grid max-w-md overflow-hidden rounded-feature bg-surface shadow-card md:max-w-none md:grid-cols-12">
+      <section className="auth-card mx-auto grid max-w-md overflow-hidden md:max-w-none md:grid-cols-12">
         <div className="relative hidden overflow-hidden bg-surface-muted md:col-span-5 md:block">
           <img alt="" className="absolute inset-0 h-full w-full object-cover" height={318} src="/auth/login.jpg" width={512} />
-                    <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-surface-muted/90 via-transparent p-8">
-            <p className="max-w-[200px] text-xs leading-relaxed text-text-primary">Đường nét thanh lịch, phom dáng chuẩn mực và tinh thần tối giản hiện đại.</p>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-primary">Maison Aure</p>
+          <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-surface-muted/90 via-transparent p-8">
+            <div className="max-w-[200px] space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-text-primary">Bộ sưu tập 2025</p>
+              <p className="text-xs leading-relaxed text-text-primary">Đường nét thanh lịch, phom dáng chuẩn mực và tinh thần tối giản hiện đại.</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-text-primary">Maison Aure</p>
+              <p className="text-xs leading-relaxed text-text-primary">Tận hưởng trải nghiệm mua sắm đồng bộ và riêng tư.</p>
+            </div>
           </div>
         </div>
         <div className="p-6 sm:p-10 md:col-span-7">
-          <AuthHeading description="Chào mừng bạn quay trở lại với không gian thời trang tối giản Fashion Shop." eyebrow="Tài khoản thành viên" title="Đăng nhập tài khoản" />
+          <AuthHeading description="Chào mừng bạn quay trở lại với không gian thời trang tối giản Fashion Shop." eyebrow="Tài khoản thành viên" eyebrowMarker title="Đăng nhập tài khoản" />
           <LoginForm onSuccess={() => navigate(resolveAuthRedirect(redirect), { replace: true })} />
           <p className="mt-4 text-center text-xs text-text-secondary">
             Chưa có tài khoản?{' '}
-            <Link className="inline-flex min-h-11 items-center font-semibold text-text-primary underline-offset-4 hover:underline" to={withRedirectParam(routePaths.registerRedirect(), redirect)}>
+            <Link className="inline-flex min-h-11 items-center font-semibold text-text-primary underline underline-offset-4" to={withRedirectParam(routePaths.registerRedirect(), redirect)}>
               Đăng ký thành viên mới
             </Link>
           </p>

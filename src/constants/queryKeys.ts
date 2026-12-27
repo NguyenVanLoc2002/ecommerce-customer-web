@@ -9,6 +9,10 @@ export const queryKeys = {
     list: ['addresses', 'list'] as const,
     detail: (addressId: string) => ['addresses', 'detail', addressId] as const,
   },
+  addressCatalog: {
+    provinces: ['address-catalog', 'provinces'] as const,
+    wards: (provinceCode: string) => ['address-catalog', 'wards', provinceCode] as const,
+  },
   home: {
     featured: ['home', 'featured'] as const,
     arrivals: ['home', 'arrivals'] as const,

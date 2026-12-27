@@ -93,6 +93,99 @@ const review = {
 };
 const paged = <T,>(items: T[]) => ({ items, page: 0, size: 20, totalItems: items.length, totalPages: 1, hasNext: false, hasPrevious: false });
 
+test('retries an interrupted image, drops removed attachments and loads owner thumbnails on demand', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await installAuthenticatedSession(page);
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX2sAAAAASUVORK5CYII=', 'base64',
+  );
+  const file = (name: string) => ({ name, mimeType: 'image/png', buffer: png });
+  const uploaded: string[] = [];
+  let submitCount = 0;
+  let detailCount = 0;
+  let thumbnailCount = 0;
+  let selectionAttempts = 0;
+  const submitted = { ...review, orderItemId: order.items[0].id, mediaCount: 1 };
+  const media = [{ assetId: 'retained-image', type: 'IMAGE', width: 1, height: 1, position: 0 }];
+
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.slice('/api/v1'.length);
+    if (path === '/auth/refresh-token' || path === '/me') return route.fallback();
+    if (path === '/orders/' + orderId) return route.fulfill({ json: apiEnvelope(order) });
+    if (path === '/reviews/my/order-items') {
+      return route.fulfill({ json: apiEnvelope(submitCount ? [submitted.orderItemId] : []) });
+    }
+    if (path === '/reviews/media/uploads') {
+      const body = route.request().postData() ?? '';
+      expect(route.request().headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/);
+      expect(url.searchParams.get('orderItemId')).toBe(submitted.orderItemId);
+      expect(body).toContain('name="file"');
+      const name = body.includes('filename="retained.png"') ? 'retained-image' : 'removed-image';
+      uploaded.push(name);
+      if (name === 'retained-image' && ++selectionAttempts === 1) return route.abort('connectionreset');
+      return route.fulfill({ json: apiEnvelope({ assetId: name, expiresAt: '2099-01-01T00:00:00Z' }) });
+    }
+    if (path === '/reviews' && route.request().method() === 'POST') {
+      submitCount += 1;
+      expect(route.request().postDataJSON()).toEqual({
+        orderItemId: submitted.orderItemId, rating: 5, comment: submitted.comment, mediaAssetIds: ['retained-image'],
+      });
+      return route.fulfill({ json: apiEnvelope(submitted) });
+    }
+    if (path === '/reviews/my') return route.fulfill({ json: apiEnvelope(paged([submitted])) });
+    if (path === '/reviews/my/rating-counts') return route.fulfill({ json: apiEnvelope([{ rating: 5, count: 1 }]) });
+    if (path === '/reviews/my/' + submitted.id) {
+      detailCount += 1;
+      return route.fulfill({ json: apiEnvelope({ ...submitted, media }) });
+    }
+    if (path === '/reviews/my/' + submitted.id + '/media/retained-image') {
+      thumbnailCount += 1;
+      expect(route.request().headers().authorization).toBe('Bearer review-token');
+      expect(url.searchParams.get('thumbnail')).toBe('true');
+      return thumbnailCount === 1 ? route.abort('connectionreset') : route.fulfill({ body: png, contentType: 'image/png' });
+    }
+    return route.fulfill({ json: apiEnvelope(paged([])) });
+  });
+
+  await page.goto('/orders/' + orderId + '/review');
+  const picker = page.getByLabel('Ảnh đính kèm (tùy chọn)');
+  await picker.setInputFiles({ name: 'video.mp4', mimeType: 'video/mp4', buffer: png });
+  await expect(page.getByText(/video\.mp4: chọn ảnh/)).toBeVisible();
+  expect(uploaded).toHaveLength(0);
+  await picker.setInputFiles([file('retained.png'), file('removed.png')]);
+  await expect(page.getByRole('img', { name: 'Xem trước retained.png' })).toBeVisible();
+  await expect(page.getByText('Không thể tải ảnh lên. Vui lòng thử lại.')).toBeVisible();
+  const submit = page.getByRole('button', { name: 'Gửi đánh giá' });
+  await expect(submit).toBeDisabled();
+  await page.getByRole('button', { name: 'Bỏ ảnh removed.png' }).click();
+  await page.getByRole('button', { name: 'Thử tải lại retained.png' }).click();
+  await expect(page.getByText('Đã tải lên', { exact: true })).toHaveCount(1);
+  expect(uploaded).toEqual(['retained-image', 'removed-image', 'retained-image']);
+  await page.getByRole('button', { name: 'Rate 5 stars' }).click();
+  await page.getByLabel('Nhận xét').fill(submitted.comment);
+  await submit.evaluate((button: HTMLButtonElement) => {
+    button.form?.requestSubmit();
+    button.form?.requestSubmit();
+  });
+  await expect(page.getByText('Review submitted.', { exact: true })).toBeVisible();
+  expect(submitCount).toBe(1);
+
+  await page.getByRole('link', { name: 'View my reviews' }).click();
+  const showImages = page.getByRole('button', { name: 'Xem 1 ảnh đính kèm' });
+  await expect(showImages).toBeVisible();
+  expect(detailCount).toBe(0);
+  expect(thumbnailCount).toBe(0);
+  await showImages.click();
+  await page.getByRole('button', { name: 'Thử tải lại ảnh đánh giá 1' }).click();
+  const image = page.getByRole('img', { name: 'Ảnh đánh giá 1', exact: true });
+  await expect(image).toHaveAttribute('src', /^blob:/);
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1);
+  expect(detailCount).toBe(1);
+  expect(thumbnailCount).toBe(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test('order lifecycle and review screens render at desktop and mobile widths', async ({ page }) => {
   test.setTimeout(120000);
   await installAuthenticatedSession(page);

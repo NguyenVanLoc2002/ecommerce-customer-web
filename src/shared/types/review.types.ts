@@ -33,12 +33,31 @@ export interface ReviewListItem extends Review {
   productName: string;
   brandName: string;
   productImage: ProductImage;
+  mediaCount: number;
+}
+
+export interface ReviewImageUpload {
+  assetId: string;
+  expiresAt: string;
+}
+
+export interface ReviewImage {
+  assetId: string;
+  type: 'IMAGE';
+  contentType: string;
+  sizeBytes: number;
+  width: number;
+  height: number;
+  position: number;
+  url: string;
+  thumbnailUrl: string;
 }
 
 export interface ReviewCreateRequest {
   orderItemId: string;
   rating: number;
   comment: string;
+  mediaAssetIds?: string[];
 }
 
 export interface ReviewResponse {
@@ -63,4 +82,6 @@ export interface ReviewResponse {
   moderatedBy: string | null;
   createdAt: string;
   updatedAt: string;
+  mediaCount?: number;
+  media?: ReviewImage[];
 }

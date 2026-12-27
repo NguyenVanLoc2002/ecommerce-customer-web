@@ -12,7 +12,7 @@ type AuthFieldProps = InputHTMLAttributes<HTMLInputElement> & {
 };
 
 export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function AuthField(
-  { className, disabled, error, icon, id, label, labelAction, type, ...props },
+  { className, disabled, error, icon, id, label, labelAction, required, type, ...props },
   ref,
 ) {
   const generatedId = useId();
@@ -24,7 +24,10 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function A
   return (
     <div className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
-        <label className="text-xs font-medium tracking-wide text-text-primary" htmlFor={fieldId}>{label}</label>
+        <div className="inline-flex items-baseline gap-1 text-xs font-medium text-text-primary sm:uppercase sm:tracking-wider">
+          <label htmlFor={fieldId}>{label}</label>
+          {required && <span aria-hidden="true" className="text-danger">*</span>}
+        </div>
         {labelAction}
       </div>
       <div className="relative">
@@ -33,14 +36,15 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function A
           aria-describedby={describedBy}
           aria-invalid={error ? true : undefined}
           className={cn(
-            'h-11 w-full rounded-input border bg-surface-muted px-3.5 text-sm placeholder:text-text-secondary/80 focus:bg-surface disabled:opacity-70',
+            'h-11 w-full rounded-input border bg-surface-muted px-3.5 text-base placeholder:text-text-secondary/80 focus:bg-surface disabled:opacity-70 sm:text-sm',
             isPassword || icon ? 'pr-11' : '',
-            error ? 'border-danger' : 'border-border',
+            error ? 'border-danger' : 'border-transparent',
             className,
           )}
           disabled={disabled}
           id={fieldId}
           ref={ref}
+          required={required}
           type={isPassword && visible ? 'text' : type}
         />
         {icon && <span aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-outline">{icon}</span>}

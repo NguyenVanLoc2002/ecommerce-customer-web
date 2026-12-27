@@ -232,6 +232,7 @@ export const mockEngagement = {
       productName: orderItem.productName,
       brandName: orderItem.brandName,
       productImage: orderItem.primaryImage,
+      mediaCount: 0,
       rating: input.rating,
       comment: trimmedComment,
       createdAt: new Date().toISOString(),

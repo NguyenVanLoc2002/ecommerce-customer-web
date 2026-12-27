@@ -42,12 +42,12 @@ export const LoginForm = ({ onSuccess }: { onSuccess: () => void }) => {
         error={errors.password?.message}
         label="Mật khẩu"
         labelAction={<Link className="relative text-xs font-medium text-brand-primary underline-offset-4 after:absolute after:inset-x-0 after:-bottom-2 after:-top-5 hover:underline" to={routes.forgotPassword}>Quên mật khẩu?</Link>}
-        placeholder="Nhập mật khẩu"
+        placeholder="Nhập mật khẩu an toàn"
         required
         type="password"
         {...register('password')}
       />
-      <AuthSubmit busy={isPending} label="Đăng nhập" pending="Đang đăng nhập…" />
+      <AuthSubmit busy={isPending} label="Đăng nhập" pending="Đang đăng nhập…" showArrow={false} />
     </form>
   );
 };

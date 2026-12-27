@@ -19,14 +19,16 @@ export const RegisterPage = () => {
   }
 
   return (
-    <section className="w-full max-w-[560px] rounded-feature bg-surface p-6 shadow-card sm:p-12 md:mt-12 [&_h1]:sm:text-3xl">
+    <section className="auth-card w-full max-w-[560px] overflow-hidden [&_h1]:sm:text-3xl">
       <PageSEO description="Đăng ký tài khoản Fashion Shop để theo dõi đơn hàng và lưu địa chỉ." noIndex path={routes.register} title="Đăng ký tài khoản" />
-      <AuthHeading centered description="Tạo tài khoản để lưu địa chỉ và theo dõi đơn hàng của bạn tại Fashion Shop." eyebrow="Thành viên Fashion Shop" title="Đăng ký tài khoản" />
-      <RegisterForm onSuccess={() => navigate(resolveAuthRedirect(redirect), { replace: true })} />
-      <p className="mt-4 text-center text-xs text-text-secondary">
+      <div className="p-6 sm:p-12">
+        <AuthHeading centered description="Tạo tài khoản để lưu địa chỉ và theo dõi đơn hàng của bạn tại Fashion Shop." eyebrow="Thành viên Fashion Shop" title="Đăng ký tài khoản" />
+        <RegisterForm onSuccess={() => navigate(resolveAuthRedirect(redirect), { replace: true })} />
+      </div>
+      <p className="border-t border-surface-muted bg-canvas px-4 py-2 text-center text-xs text-text-secondary">
         Đã có tài khoản?{' '}
-        <Link className="inline-flex min-h-11 items-center font-semibold text-text-primary underline-offset-4 hover:underline" to={withRedirectParam(routePaths.loginRedirect(), redirect)}>
-          Đăng nhập
+        <Link className="inline-flex min-h-11 items-center font-semibold text-text-primary underline underline-offset-4" to={withRedirectParam(routePaths.loginRedirect(), redirect)}>
+          Đăng nhập ngay
         </Link>
       </p>
     </section>

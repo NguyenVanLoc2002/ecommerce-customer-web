@@ -79,7 +79,7 @@ export const VerifyOtpForm = ({ email, onSuccess }: VerifyOtpFormProps) => {
         <div className="relative">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden grid-cols-6 gap-2 sm:grid">
             {Array.from({ length: 6 }, (_, index) => (
-              <span className={cn('grid place-items-center rounded-input border bg-surface-muted text-xl font-semibold', errors.otp && 'border-danger')} key={index}>
+              <span className={cn('grid place-items-center rounded-input border bg-canvas text-xl font-semibold', errors.otp && 'border-danger')} key={index}>
                 {otp[index]}
               </span>
             ))}
@@ -109,7 +109,7 @@ export const VerifyOtpForm = ({ email, onSuccess }: VerifyOtpFormProps) => {
           <Clock3 aria-hidden="true" className="size-4 text-brand-primary" />
           {cooldownSeconds > 0 ? `Gửi lại sau ${formatCooldown(cooldownSeconds)}` : 'Bạn chưa nhận được mã?'}
         </span>
-        <button className="min-h-11 font-medium text-brand-primary underline-offset-4 hover:underline disabled:text-text-secondary disabled:no-underline" disabled={cooldownSeconds > 0 || busy} onClick={() => void handleResendOtp()} type="button">
+        <button className="min-h-11 font-medium text-brand-primary underline-offset-4 hover:underline disabled:text-text-secondary disabled:no-underline sm:uppercase sm:tracking-wide" disabled={cooldownSeconds > 0 || busy} onClick={() => void handleResendOtp()} type="button">
           {resendOtp.isPending ? 'Đang gửi mã…' : 'Gửi lại mã OTP'}
         </button>
       </div>

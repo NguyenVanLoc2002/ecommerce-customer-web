@@ -1,5 +1,16 @@
 import type { Role } from '@/shared/types/enums';
 
+export type MembershipTier = 'BRONZE' | 'SILVER' | 'GOLD' | 'DIAMOND';
+
+export interface MembershipProgress {
+  availablePoints: number;
+  qualifyingPoints: number;
+  tier: MembershipTier;
+  nextTier: MembershipTier | null;
+  pointsToNextTier: number;
+  progressPercent: number;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -11,6 +22,7 @@ export interface AuthUser {
   status?: string;
   customerId?: string;
   loyaltyPoints: number;
+  membership?: MembershipProgress;
   avatarUrl?: string;
 }
 
@@ -41,6 +53,7 @@ export interface ApiAuthUserResponse {
   birthDate: string | null;
   avatarUrl: string | null;
   loyaltyPoints: number | null;
+  membership?: MembershipProgress | null;
   createdAt: string;
 }
 

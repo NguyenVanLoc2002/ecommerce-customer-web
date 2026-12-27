@@ -23,10 +23,14 @@ export const getCategory = (type: string): Category | undefined => {
   return undefined;
 };
 
-export const getNotificationAction = ({ referenceType, referenceId, type }: Notification) => {
-  if (referenceType !== 'ORDER' || !referenceId || !/^[a-z0-9_-]+$/i.test(referenceId)) return undefined;
+export const getNotificationOrderId = ({ referenceType, referenceId }: Notification) =>
+  referenceType === 'ORDER' && referenceId && /^[a-z0-9_-]+$/i.test(referenceId) ? referenceId : undefined;
 
-  const category = getCategory(type);
+export const getNotificationAction = (notification: Notification) => {
+  const referenceId = getNotificationOrderId(notification);
+  if (!referenceId) return undefined;
+
+  const category = getCategory(notification.type);
   if (category === 'shipping') return { to: routePaths.orderTracking(referenceId), label: 'Theo dõi đơn hàng' };
   if (category === 'payment') return { to: routePaths.paymentResult(referenceId), label: 'Xem thanh toán' };
   return { to: routePaths.orderDetail(referenceId), label: 'Xem đơn hàng' };

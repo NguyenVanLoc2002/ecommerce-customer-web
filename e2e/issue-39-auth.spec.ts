@@ -94,7 +94,7 @@ test('registration distinguishes duplicate email and phone and keeps its payload
   await emailInput.fill(email);
   await phoneInput.fill('0901234567');
   await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
-  const submit = page.getByRole('button', { name: 'Đăng ký tài khoản', exact: true });
+  const submit = page.getByRole('button', { name: 'Tạo tài khoản', exact: true });
   await submit.click();
   await expect(emailInput).toHaveAttribute('aria-invalid', 'true');
   await expect(emailInput).toHaveAccessibleDescription('Địa chỉ email này đã được đăng ký.');
@@ -199,12 +199,20 @@ for (const viewport of ['desktop', 'mobile'] as const) {
       }
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport === 'desktop' ? 1280 : 390);
+      if (path === 'register' && viewport === 'desktop') {
+        const lastName = await page.getByLabel('Họ và tên đệm', { exact: true }).boundingBox();
+        const firstName = await page.getByLabel('Tên', { exact: true }).boundingBox();
+        expect(firstName).not.toBeNull();
+        expect(firstName?.y).toBe(lastName?.y);
+      }
       if (process.env.ISSUE_39_SCREENSHOTS) {
         await page.evaluate(async () => { await document.fonts.ready; });
-        for (const dismiss of await page.getByRole('button', { name: 'Dismiss notification', exact: true }).all()) {
-          await dismiss.click();
-        }
-        await page.screenshot({ path: 'test-results/issue-39/' + viewport + '-' + path + '.png', animations: 'disabled', fullPage: viewport === 'mobile' });
+        await page.screenshot({
+          path: `test-results/issue-39/${viewport}-${path}.png`,
+          animations: 'disabled',
+          fullPage: viewport === 'mobile',
+          style: '[aria-live]:has(button[aria-label="Dismiss notification"]) { visibility: hidden; }',
+        });
       }
     }
   });
